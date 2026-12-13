@@ -886,8 +886,12 @@ document.addEventListener('click',async e=>{
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- versione e novita ---------- */
-const VER='2.1.0';
+const VER='2.1.2';
 const NOVITA=[
+ ['2.1.2','14 dicembre 2026',[
+  'La tua firma scritta a mano si carica nelle impostazioni e compare su ogni preventivo.']],
+ ['2.1.1','14 dicembre 2026',[
+  'Il logo sulla copertina del PDF viene ripulito dal fondo e ingrandito, senza piu il riquadro scuro.']],
  ['2.1.0','14 dicembre 2026',[
   'PDF del preventivo rifatto: copertina fotografica con il logo, tabella con quantita e prezzi, totali con acconto e rimanenza, spazio per le firme.',
   'Nelle impostazioni scegli la foto di copertina e l’intestatario che compare sul PDF.']],
@@ -1075,6 +1079,55 @@ function gradImg(w,h){const cv=document.createElement('canvas');cv.width=w;cv.he
   const g=x.createLinearGradient(0,0,w*.6,h);g.addColorStop(0,'#1b2434');g.addColorStop(.55,'#121823');g.addColorStop(1,'#07090d');
   x.fillStyle=g;x.fillRect(0,0,w,h);return cv.toDataURL('image/jpeg',0.9)}
 const coverSrc=()=>D.imp.cover===undefined?'copertina.jpg':String(D.imp.cover||'');
+async function prepFirma(file){
+  const u=URL.createObjectURL(file);
+  try{
+    const im=await imgLoad(u);
+    const k=Math.min(1,900/Math.max(im.width,im.height)),w=Math.max(1,Math.round(im.width*k)),h=Math.max(1,Math.round(im.height*k));
+    const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+    const x=cv.getContext('2d');x.drawImage(im,0,0,w,h);
+    const d=x.getImageData(0,0,w,h),p=d.data;
+    let trasp=false;for(let o=3;o<p.length;o+=4)if(p[o]<240){trasp=true;break}
+    for(let o=0;o<p.length;o+=4){
+      const lum=0.299*p[o]+0.587*p[o+1]+0.114*p[o+2];
+      const a=trasp?p[o+3]:Math.max(0,Math.min(255,Math.round((255-lum-38)*1.5)));
+      p[o]=22;p[o+1]=22;p[o+2]=22;p[o+3]=a}
+    let x0=w,y0=h,x1=-1,y1=-1;
+    for(let iy=0;iy<h;iy++)for(let ix=0;ix<w;ix++){if(p[(iy*w+ix)*4+3]>22){if(ix<x0)x0=ix;if(ix>x1)x1=ix;if(iy<y0)y0=iy;if(iy>y1)y1=iy}}
+    if(x1<x0||y1<y0)throw new Error('vuota');
+    x.putImageData(d,0,0);
+    const cw=x1-x0+1,ch=y1-y0+1,c2=document.createElement('canvas');c2.width=cw;c2.height=ch;
+    c2.getContext('2d').drawImage(cv,x0,y0,cw,ch,0,0,cw,ch);
+    return c2.toDataURL('image/png');
+  }finally{URL.revokeObjectURL(u)}}
+async function logoCover(){
+  try{
+    if(!D.imp.logo)return null;
+    const im=await imgLoad(D.imp.logo);
+    const w=Math.min(im.width||600,900),k=w/(im.width||600),h=Math.max(1,Math.round((im.height||600)*k));
+    const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+    const x=cv.getContext('2d');x.drawImage(im,0,0,w,h);
+    let d;try{d=x.getImageData(0,0,w,h)}catch(e){return {d:cv.toDataURL('image/png'),w,h}}
+    const p=d.data,at=(ix,iy)=>{const o=(iy*w+ix)*4;return [p[o],p[o+1],p[o+2],p[o+3]]};
+    const cs=[at(0,0),at(w-1,0),at(0,h-1),at(w-1,h-1)].filter(c=>c[3]>10);
+    if(cs.length>=3){
+      const av=[0,1,2].map(i=>cs.reduce((a,c)=>a+c[i],0)/cs.length);
+      if(cs.every(c=>Math.abs(c[0]-av[0])<28&&Math.abs(c[1]-av[1])<28&&Math.abs(c[2]-av[2])<28)){
+        for(let o=0;o<p.length;o+=4){const dd=Math.abs(p[o]-av[0])+Math.abs(p[o+1]-av[1])+Math.abs(p[o+2]-av[2]);
+          if(dd<70)p[o+3]=0;else if(dd<130)p[o+3]=Math.round(p[o+3]*(dd-70)/60)}}}
+    let x0=w,y0=h,x1=-1,y1=-1,sum=0,n=0;
+    for(let iy=0;iy<h;iy++)for(let ix=0;ix<w;ix++){const o=(iy*w+ix)*4;
+      if(p[o+3]>36){if(ix<x0)x0=ix;if(ix>x1)x1=ix;if(iy<y0)y0=iy;if(iy>y1)y1=iy;
+        sum+=0.299*p[o]+0.587*p[o+1]+0.114*p[o+2];n++}}
+    if(!n||x1<x0||y1<y0)return {d:cv.toDataURL('image/png'),w,h};
+    if(sum/n<125)for(let o=0;o<p.length;o+=4)if(p[o+3]>0){p[o]=255;p[o+1]=255;p[o+2]=255}
+    x.putImageData(d,0,0);
+    const pad=Math.round(Math.min(w,h)*0.02),cx=Math.max(0,x0-pad),cy=Math.max(0,y0-pad),
+      cw=Math.min(w-cx,x1-x0+1+pad*2),ch=Math.min(h-cy,y1-y0+1+pad*2);
+    const c2=document.createElement('canvas');c2.width=cw;c2.height=ch;
+    c2.getContext('2d').drawImage(cv,cx,cy,cw,ch,0,0,cw,ch);
+    return {d:c2.toDataURL('image/png'),w:cw,h:ch};
+  }catch(e){return null}}
 async function makePDFv4(q){
   if(!window.jspdf){toast('Il generatore di PDF non si e caricato');return null}
   const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,M=16;
@@ -1088,14 +1141,17 @@ async function makePDFv4(q){
   if(coverSrc()){try{cvd=await coverImg(coverSrc(),1240,hpx)}catch(x){cvd=null}}
   if(!cvd)cvd=gradImg(1240,hpx);
   doc.addImage(cvd,'JPEG',0,0,W,HH,undefined,'FAST');
-  try{const lg=await logoData();if(lg&&lg.d){const h=12,w=Math.min(h*lg.w/lg.h,54);doc.addImage(lg.d,'PNG',M,12,w,h)}}
-  catch(x){}
+  let lgOk=false;
+  try{const lg=await logoCover();if(lg&&lg.d){let h=17,w=h*lg.w/lg.h;if(w>66){w=66;h=w*lg.h/lg.w}if(h<7){h=7;w=h*lg.w/lg.h}
+    doc.addImage(lg.d,'PNG',M,13,w,h);lgOk=true}}catch(x){}
+  if(!lgOk&&i.nome){col([255,255,255]);doc.setFont('helvetica','bold');doc.setFontSize(13);
+    doc.text(Zz(String(i.nome).toUpperCase()),M,22,{charSpace:0.6})}
   col(PDFC.sand);doc.setFont('helvetica','bold');doc.setFontSize(40);T('Preventivo',M-2,62);
-  const tit=[q.tipoEv,q.dataEv?'del '+fd(q.dataEv):'',q.luogo?'· '+q.luogo:''].filter(Boolean).join(' ')||cl.nome||'Servizio fotografico';
+  const tit=[q.tipoEv,q.dataEv?(q.tipoEv?'del ':'')+fd(q.dataEv):'',q.luogo?(q.tipoEv||q.dataEv?'· ':'')+q.luogo:''].filter(Boolean).join(' ')||cl.nome||'Servizio fotografico';
   doc.setFontSize(21);doc.splitTextToSize(Zz(tit),W-2*M+8).slice(0,2).forEach((l,ix)=>T(l,M-2,76+ix*9));
   let y=HH+15,ry=HH+15;
   col(PDFC.ink);doc.setFont('helvetica','normal');doc.setFontSize(10);
-  if(i.titolare){T(String(i.titolare).toUpperCase(),M,y);y+=5.5}
+  if(i.titolare&&String(i.titolare).trim().toLowerCase()!==String(i.nome||'').trim().toLowerCase()){T(String(i.titolare).toUpperCase(),M,y);y+=5.5}
   doc.setFont('helvetica','bold');doc.setFontSize(11);T(String(i.nome||'').toUpperCase(),M,y);y+=5;
   doc.setFont('helvetica','normal');doc.setFontSize(9);col(PDFC.grey);
   if(i.piva){T('P.IVA: '+i.piva,M,y);y+=4.5}
@@ -1165,6 +1221,9 @@ async function makePDFv4(q){
   T('firma:',M+76,ys+7);T('firma:',138,ys+7);
   str(PDFC.line);doc.setLineWidth(.3);
   doc.line(M+88,ys+7.8,M+118,ys+7.8);doc.line(150,ys+7.8,W-M,ys+7.8);
+  if(i.firma){try{const fi=await imgLoad(i.firma);let fh=21,fw=fh*fi.width/fi.height;
+    if(fw>46){fw=46;fh=fw*fi.height/fi.width}
+    doc.addImage(i.firma,'PNG',M+87,ys+9.5-fh,fw,fh)}catch(x){}}
   for(const n of (q.pag||[])){try{const d=await catPg(n);doc.addPage([297,210],'landscape');doc.addImage(d,'JPEG',0,21.5,297,167,undefined,'FAST')}catch(x){}}
   return doc}
 makePDF=makePDFv4;
@@ -1173,7 +1232,16 @@ const pdfCard=()=>{const i=D.imp,cv=coverSrc(),mia=cv&&!PGN.some(n=>cv==='cat-pa
   <div class="form2"><label>Immagine<select id="i_cov"><option value=""${!cv?' selected':''}>Nessuna foto, sfondo scuro</option>${PGN.map(n=>`<option value="cat-pag${n}.jpg"${cv==='cat-pag'+n+'.jpg'?' selected':''}>Catalogo, pagina ${n}</option>`).join('')}<option value="__c"${mia&&cv?' selected':''}>Una foto mia</option></select></label>
   <label>Nome del file o indirizzo<input id="i_covsrc" value="${esc(cv)}" placeholder="copertina.jpg"></label>
   <label>Intestatario sul PDF<input id="i_tit" value="${esc(i.titolare||'')}" placeholder="Nome e cognome"></label></div>
-  <p><button class="btn p" id="spdf">Salva</button></p></div>`};
+  <p><button class="btn p" id="spdf">Salva</button></p>
+  <h3 style="margin-top:20px">La tua firma</h3><p class='note'>Compare sopra la prima riga «firma:» in ogni preventivo. Carica una foto o una scansione della firma su foglio bianco: tolgo io il fondo.</p>
+  <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div class="firma-prev">${i.firma?`<img src="${esc(i.firma)}" alt="Firma">`:'<span class="note">Nessuna firma</span>'}</div>
+  <div><input type="file" id="i_firma" accept="image/*">${i.firma?' <button class="btn" id="nofirma">Rimuovi firma</button>':''}</div></div></div>`};
+document.head.insertAdjacentHTML('beforeend','<style>.firma-prev{min-width:150px;height:74px;border:1px dashed var(--ln);border-radius:12px;display:grid;place-items:center;padding:6px;background:#fff}.firma-prev img{max-width:220px;max-height:62px;object-fit:contain}</style>');
+document.addEventListener('change',async e=>{if(e.target.id!=='i_firma'||!e.target.files[0])return;
+  try{D.imp.firma=await prepFirma(e.target.files[0]);await saveImp();render();toast('Firma salvata')}
+  catch(x){console.error(x);toast('Immagine della firma non valida')}});
+document.addEventListener('click',async e=>{if(e.target.id!=='nofirma')return;
+  delete D.imp.firma;await saveImp();render();toast('Firma rimossa')});
 document.addEventListener('change',e=>{if(e.target.id==='i_cov'&&e.target.value!=='__c'){const t=$('i_covsrc');if(t)t.value=e.target.value}});
 document.addEventListener('click',async e=>{if(e.target.id!=='spdf')return;
   const s=$('i_cov').value,src=($('i_covsrc').value||'').trim();
