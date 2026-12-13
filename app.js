@@ -886,8 +886,11 @@ document.addEventListener('click',async e=>{
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- versione e novita ---------- */
-const VER='2.0.0';
+const VER='2.0.1';
 const NOVITA=[
+ ['2.0.1','13 dicembre 2026',[
+  'Consegna: i pulsanti sono diventati link veri, cosi si aprono anche da iPhone.',
+  'Corrette le icone del messaggio della galleria, che uscivano come codice.']],
  ['2.0.0','13 dicembre 2026',[
   'Calendario: sul telefono si legge il titolo di ogni evento e ogni cliente ha il suo colore.',
   'Cruscotto: cinque modi di vedere il grafico dei mesi, con il saldo di ogni mese sotto.',
@@ -957,6 +960,8 @@ document.head.insertAdjacentHTML('beforeend','<style>'+`
 .mag .magr b{display:block;font-size:14px;line-height:1.3}
 .mag .magr span{display:block;font-size:12px;color:var(--mu)}
 .mag .magr em{font-style:normal;font-size:11px;color:var(--ne);margin-left:auto}
+.cpbox{position:fixed;inset:0;z-index:300;background:var(--bg);padding:18px;display:flex;flex-direction:column;gap:10px}
+.cpbox textarea{flex:1;width:100%;font:14px/1.5 Inter,system-ui,sans-serif}
 `+'</style>');
 
 function mesAgenda(y,m){const k=iso(new Date(y,m,1)).slice(0,7);
@@ -975,6 +980,13 @@ const galPronta=e=>!!String(e.galleria||'').trim();
 function galData(e){const c=D.clienti.find(x=>x.id===e.cliente)||{};
   return {tipo:'consegna',studio:D.imp.nome||'',tel:D.imp.tel||'',email:D.imp.email||'',titolo:e.titolo,nome:nice(String(c.nome||'').split(' ')[0]),
     data:e.data||'',link:String(e.galleria||'').trim(),cod:String(e.codGal||'').trim(),scad:e.scadGal||''}}
+function galSig(e){const d=galData(e);return [d.titolo,d.nome,d.data,d.link,d.cod,d.scad,d.studio,d.tel,d.email].join('|')}
+let _galBusy=false;
+async function galSync(){if(_galBusy)return;_galBusy=true;
+  try{for(const e of D.eventi){if(!galPronta(e)||!e.tokGal)continue;const sg=galSig(e);if(e.galSig===sg)continue;
+    if(DB){const {error}=await SB.rpc('crea_ordine',{t:e.tokGal,d:galData(e)});if(error)throw error}
+    e.galSig=sg;await put('eventi',e)}}
+  catch(x){console.error(x)}finally{_galBusy=false}}
 async function pushGal(e){if(!galPronta(e)){toast('Prima aggiungi il link della galleria nella scheda dell’evento');return false}
   if(!e.tokGal)e.tokGal=rtok();
   await put('eventi',e);
@@ -982,9 +994,9 @@ async function pushGal(e){if(!galPronta(e)){toast('Prima aggiungi il link della 
   try{const {error}=await SB.rpc('crea_ordine',{t:e.tokGal,d:galData(e)});if(error)throw error;return true}
   catch(x){console.error(x);toast('Pagina di consegna non aggiornata online');return true}}
 function galMsg(e){const c=D.clienti.find(x=>x.id===e.cliente)||{},n=nice(String(c.nome||'').split(' ')[0]);
-  return [n?'Ciao '+B(n)+',':'Buongiorno,','\U0001F4F8 le foto di *'+B(e.titolo)+'* sono pronte!','',
-    '\U0001F5BC️ Apri la tua galleria qui:',e.tokGal?galUrl(e):String(e.galleria||''),'',
-    ...(e.codGal?['\U0001F511 Codice di accesso: *'+B(e.codGal)+'*']:[]),
+  return [n?'Ciao '+B(n)+',':'Buongiorno,','📸 le foto di *'+B(e.titolo)+'* sono pronte!','',
+    '🖼️ Apri la tua galleria qui:',e.tokGal?galUrl(e):String(e.galleria||''),'',
+    ...(e.codGal?['🔑 Codice di accesso: *'+B(e.codGal)+'*']:[]),
     ...(e.scadGal?['⏳ Resta online fino al *'+dmy(e.scadGal)+'*']:[]),
     '','Buona visione!',D.imp.nome||''].join(NL)}
 function galSel(){const f=filt.cons||'da';
@@ -994,6 +1006,8 @@ function galSel(){const f=filt.cons||'da';
   return L.sort((a,b)=>(b.data||'').localeCompare(a.data||''))}
 V.consegna=function(){
   const f=filt.cons||'da',TL=galSel(),L=TL.slice(0,60),conL=D.clienti;
+  L.forEach(e=>{if(galPronta(e)&&!e.tokGal)e.tokGal=rtok()});
+  setTimeout(galSync,60);
   const sel=`<select id="fcons" class="btn">${[['da','Da consegnare'],['fatte','Gia consegnate'],['tutte','Tutte']].map(([v,n])=>`<option value="${v}"${f===v?' selected':''}>${n}</option>`).join('')}</select>`;
   return head('Consegna digitale','Il link della galleria di ogni lavoro, con una pagina tua da mandare al cliente.',sel)+
   `<div class="card"><p class="note" style="margin:0">Carica le foto dove preferisci (Google Drive, Google Foto, WeTransfer, Pixieset…), copia il link di condivisione e incollalo nella scheda dell’evento, alla voce «Link della galleria online». Qui crei la pagina di consegna con il tuo nome e la mandi al cliente: quando la apre lo vedi.</p></div>`+
@@ -1003,7 +1017,7 @@ V.consegna=function(){
       ${e.codGal?`<div class="accr"><span class="dt">Codice</span><b>${esc(e.codGal)}</b></div>`:''}
       ${e.scadGal?`<div class="accr"><span class="dt">Online fino al</span><b class="${e.scadGal<today?'late':''}">${fd(e.scadGal)}</b></div>`:''}
       ${e.consegna?`<div class="accr"><span class="dt">Consegnata il</span><b>${fd(e.consegna)}</b></div>`:''}
-      <div class="acca"><button type="button" class="btn p" data-gal="wa" data-e="${esc(e.id)}">${wa?'Invia la galleria':'Prepara il messaggio'}</button><button type="button" class="btn" data-gal="open" data-e="${esc(e.id)}">Vedi la pagina</button><button type="button" class="btn" data-gal="copy" data-e="${esc(e.id)}">Copia testo</button>${e.stato!=='Consegnato'?`<button type="button" class="btn" data-gal="done" data-e="${esc(e.id)}">Segna come consegnato</button>`:''}<button type="button" class="btn" data-ed="eventi:${esc(e.id)}">Apri evento</button></div>
+      <div class="acca">${wa?`<a class="btn p" href="${esc('https://wa.me/'+wa+'?text='+encodeURIComponent(galMsg(e)))}" target="_blank" rel="noopener">Invia la galleria</a>`:''}<a class="btn" href="${esc(galUrl(e))}" target="_blank" rel="noopener">Vedi la pagina</a><button type="button" class="btn" data-gal="copy" data-e="${esc(e.id)}">Copia testo</button>${e.stato!=='Consegnato'?`<button type="button" class="btn" data-gal="done" data-e="${esc(e.id)}">Segna come consegnato</button>`:''}<button type="button" class="btn" data-ed="eventi:${esc(e.id)}">Apri evento</button></div>
       ${wa?'':'<p class="note" style="margin:8px 0 0">Manca il telefono del cliente: il testo lo copi e lo incolli dove vuoi.</p>'}`
      :`<p class="note" style="margin:10px 0 0">Nessun link della galleria.</p><div class="acca"><button type="button" class="btn p" data-ed="eventi:${esc(e.id)}">Aggiungi il link</button></div>`}
     </div>`}).join('')
@@ -1013,11 +1027,14 @@ document.addEventListener('change',e=>{if(e.target.id==='fcons'){filt.cons=e.tar
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-gal]');if(!t)return;
   const ev=D.eventi.find(x=>x.id===t.dataset.e);if(!ev)return;const a=t.dataset.gal;
   if(a==='done'){ev.stato='Consegnato';if(!ev.consegna)ev.consegna=today;await put('eventi',ev);toast('Segnato come consegnato');render();return}
-  if(a==='copy'){if(!await pushGal(ev))return;try{await navigator.clipboard.writeText(galMsg(ev));toast('Testo copiato')}catch(x){toast('Copia non consentita qui')}render();return}
-  if(a==='open'){if(!await pushGal(ev))return;window.open(galUrl(ev),'_blank','noopener');render();return}
-  if(a==='wa'){if(!await pushGal(ev))return;const cl=D.clienti.find(x=>x.id===ev.cliente)||{},n=phoneWA(cl.tel);
-    const u='https://wa.me/'+n+'?text='+encodeURIComponent(galMsg(ev));
-    const an=document.createElement('a');an.href=u;an.target='_blank';an.rel='noopener';document.body.appendChild(an);an.click();an.remove();render()}});
+  if(a==='copy'){if(!galPronta(ev)){toast('Prima aggiungi il link della galleria nella scheda dell\u2019evento');return}
+    const txt=galMsg(ev);
+    try{await navigator.clipboard.writeText(txt)}catch(x){copiaManuale(txt);return}
+    toast('Testo copiato');galSync()}});
+function copiaManuale(txt){const w=document.createElement('div');w.className='cpbox';
+  w.innerHTML='<p class="note">Tieni premuto sul testo, scegli Seleziona tutto e poi Copia.</p><textarea rows="12" readonly></textarea><button type="button" class="btn p">Chiudi</button>';
+  w.querySelector('textarea').value=txt;w.querySelector('button').onclick=()=>w.remove();
+  (dlg.open?dlg:document.body).appendChild(w);w.querySelector('textarea').focus()}
 
 /* ---------- accesso ---------- */
 async function boot(){

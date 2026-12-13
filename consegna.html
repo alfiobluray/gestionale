@@ -72,7 +72,10 @@ function paint(o){
   try{
     const r=await fetch(SUPA_URL+'/rest/v1/rpc/get_ordine',{method:'POST',headers:H,body:JSON.stringify({t:tok})});
     if(!r.ok)throw new Error(r.status);
-    const t=await r.text(),j=t?JSON.parse(t):null;
+    let t=await r.text(),j=t?JSON.parse(t):null;
+    if(!j||!j.dati){await new Promise(r2=>setTimeout(r2,2200));
+      const r3=await fetch(SUPA_URL+'/rest/v1/rpc/get_ordine',{method:'POST',headers:H,body:JSON.stringify({t:tok})});
+      t=r3.ok?await r3.text():'';j=t?JSON.parse(t):null}
     if(!j||!j.dati){app.innerHTML='<p class="err">Galleria non trovata. Chiedi un nuovo link allo studio.</p>';return}
     paint(j.dati);
   }catch(x){app.innerHTML='<p class="err">Non riesco a caricare la pagina. Riprova tra poco.</p>'}
