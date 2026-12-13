@@ -360,7 +360,7 @@ const EVT=['18 anni','Matrimonio','Laurea','Battesimo','Comunione','Compleanno',
 const NL=String.fromCharCode(10);
 const calcQ=q=>{const sub=q.righe.reduce((a,r)=>a+(+r.q||0)*(+r.p||0),0),sc=Math.min(sub,q.scontoTipo==='pct'?sub*(+q.sconto||0)/100:(+q.sconto||0)),imp=sub-sc,iva=imp*(+q.iva||0)/100,tot=imp+iva,acc=tot*(+(q.acconto??D.imp.acconto)||0)/100;return {sub,sc,imp,iva,tot,acc,saldo:tot-acc}};
 const listinoBanner=()=>D.catalogo.some(p=>String(p.id).startsWith('lst_'))?'':`<div class='card'><h3>Il tuo catalogo Trinacria 2027</h3><p class='note'>Ho letto il catalogo: 8 servizi in 3 categorie (pacchetti foto, video, extra e stampe), con prezzi e descrizioni. Caricalo nel listino per usarlo nei preventivi.</p><button class='btn p' id='lload'>Carica il listino 2027</button></div>`;
-async function loadListino(){for(const p of LISTINO)if(!D.catalogo.some(x=>x.id===p.id))await put('catalogo',{...p,durata:''});let ch=false;const im=D.imp;if(!im.tel){im.tel='+39 340 783 6169';ch=true}if(!im.email){im.email='Alfiobluray@gmail.com';ch=true}if(!im.sedi){im.sedi='Belpasso · Taormina · Ginevra';ch=true}if(ch)await saveImp();render();toast('Listino 2027 caricato: 8 servizi')}
+async function loadListino(){for(const p of LISTINO)if(!D.catalogo.some(x=>x.id===p.id))await put('catalogo',{...p,durata:''});let ch=false;const im=D.imp;if(!im.tel){im.tel='+39 340 783 6169';ch=true}if(!im.sedi){im.sedi='Belpasso · Taormina · Ginevra';ch=true}if(ch)await saveImp();render();toast('Listino 2027 caricato: 8 servizi')}
 let PV=null;
 function openPrev(id){const q=id?D.preventivi.find(x=>x.id===id):null;PV=q?JSON.parse(JSON.stringify(q)):{id:uid(),cliente:'',stato:'Bozza',data:today,scadenza:add(30),righe:[],sconto:0,scontoTipo:'eur',iva:0,acconto:+D.imp.acconto||30,note:'',tipoEv:'',dataEv:'',luogo:'',invitati:0,isNew:true};PV.scontoTipo=PV.scontoTipo||'eur';PV.iva=PV.iva||0;if(PV.acconto==null)PV.acconto=+D.imp.acconto||30;location.hash='preventivo';render()}
 const pvItem=p=>{const r=PV.righe.find(x=>x.k===p.id);return `<div class='lcard${r?' sel':''}'><div class='lh'><b>${esc(p.nome)}</b><span class='lp'>${eur(p.prezzo)}</span></div><p>${esc(p.desc)}</p>${r?`<div class='qty'><button class='btn' data-pv='dec' data-k='${esc(p.id)}' aria-label='Meno'>−</button><b>${esc(r.q)}</b><button class='btn' data-pv='inc' data-k='${esc(p.id)}' aria-label='Più'>+</button></div>`:`<button class='btn' data-pv='add' data-k='${esc(p.id)}'>Aggiungi</button>`}</div>`};
@@ -774,7 +774,7 @@ function applySfondo(){
   if(s.tipo==='logo'&&temaChiaro())d.style.filter='invert(1)';
   el.appendChild(d);
 }
-const sfCard=()=>{const s=sf();return novCard()+icoCard()+`<div class="card"><h3>Sfondo dell’app</h3><p class='note'>Dietro le schede. Con uno sfondo attivo le schede diventano leggermente trasparenti.</p>
+const sfCard=()=>{const s=sf();return novCard()+pdfCard()+icoCard()+`<div class="card"><h3>Sfondo dell’app</h3><p class='note'>Dietro le schede. Con uno sfondo attivo le schede diventano leggermente trasparenti.</p>
 <div class='sfg'>${SFT.map(([id,n,d])=>`<button type='button' class='tm${s.tipo===id?' on':''}' data-sf='${id}' aria-pressed='${s.tipo===id}'><strong>${n}</strong><small>${d}</small></button>`).join('')}</div>
 ${s.tipo==='img'?`<label class='fl'>Pagina del catalogo<select id='sfpg'><option value=''>Indirizzo personalizzato</option>${PGN.map(n=>`<option value='cat-pag${n}.jpg'${s.src==='cat-pag'+n+'.jpg'?' selected':''}>${n}. ${PGT[n-1]}</option>`).join('')}</select></label>
 <label class='fl'>Indirizzo dell’immagine<input id='sfsrc' value='${esc(s.src)}' placeholder='Es. sfondo.jpg oppure https://…'></label>`:''}
@@ -886,8 +886,11 @@ document.addEventListener('click',async e=>{
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- versione e novita ---------- */
-const VER='2.0.2';
+const VER='2.1.0';
 const NOVITA=[
+ ['2.1.0','14 dicembre 2026',[
+  'PDF del preventivo rifatto: copertina fotografica con il logo, tabella con quantita e prezzi, totali con acconto e rimanenza, spazio per le firme.',
+  'Nelle impostazioni scegli la foto di copertina e l’intestatario che compare sul PDF.']],
  ['2.0.2','13 dicembre 2026',[
   'WhatsApp dal computer si apre nel browser invece che nell’app, cosi le icone non si rompono.',
   'Nuova scelta nelle impostazioni fra icone complete, semplici o nessuna.']],
@@ -1052,6 +1055,130 @@ const icoCard=()=>{const m=D.imp.icone||'full';return `<div class="card"><h3>Ico
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-ico]');if(!b)return;
   D.imp.icone=b.dataset.ico;render();await saveImp()});
 document.head.insertAdjacentHTML('beforeend','<style>.icoex{white-space:pre-wrap;font:13px/1.6 Inter,system-ui,sans-serif;background:var(--pn2);border-radius:12px;padding:12px;margin:12px 0 0}</style>');
+
+/* ---------- PDF del preventivo: stile con copertina ---------- */
+const PDFC={sand:[226,170,122],green:[30,150,82],ink:[26,26,26],grey:[112,112,112],line:[186,186,186],dark:[45,45,45]};
+const Zz=t=>String(t??'').replace(/’/g,"'").replace(/‘/g,"'").replace(/[−–—]/g,'-').replace(/ /g,' ');
+function imgLoad(u){return new Promise((ok,ko)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=()=>ko(new Error('img'));i.src=u})}
+async function coverImg(url,wpx,hpx){
+  const im=await imgLoad(url),cv=document.createElement('canvas');cv.width=wpx;cv.height=hpx;
+  const x=cv.getContext('2d');x.fillStyle='#141820';x.fillRect(0,0,wpx,hpx);
+  const k=Math.max(wpx/im.width,hpx/im.height),w=im.width*k,h=im.height*k;
+  x.drawImage(im,(wpx-w)/2,(hpx-h)/2,w,h);
+  const g=x.createLinearGradient(0,hpx*0.18,0,hpx);
+  g.addColorStop(0,'rgba(8,10,14,0)');g.addColorStop(1,'rgba(8,10,14,0.52)');
+  x.fillStyle=g;x.fillRect(0,0,wpx,hpx);
+  return cv.toDataURL('image/jpeg',0.86)}
+async function catPg(n){const im=await imgLoad('cat-pag'+n+'.jpg'),cv=document.createElement('canvas');
+  cv.width=im.width;cv.height=im.height;cv.getContext('2d').drawImage(im,0,0);return cv.toDataURL('image/jpeg',0.84)}
+function gradImg(w,h){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d');
+  const g=x.createLinearGradient(0,0,w*.6,h);g.addColorStop(0,'#1b2434');g.addColorStop(.55,'#121823');g.addColorStop(1,'#07090d');
+  x.fillStyle=g;x.fillRect(0,0,w,h);return cv.toDataURL('image/jpeg',0.9)}
+const coverSrc=()=>D.imp.cover===undefined?'copertina.jpg':String(D.imp.cover||'');
+async function makePDFv4(q){
+  if(!window.jspdf){toast('Il generatore di PDF non si e caricato');return null}
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,M=16;
+  const c=calcQ(q),cl=D.clienti.find(x=>x.id===q.cliente)||{},i=D.imp;
+  const T=(t,x,y,o)=>doc.text(Zz(t),x,y,o);
+  const col=a=>doc.setTextColor(a[0],a[1],a[2]);
+  const str=a=>doc.setDrawColor(a[0],a[1],a[2]);
+  const fil=a=>doc.setFillColor(a[0],a[1],a[2]);
+  const HH=96,hpx=Math.round(1240*HH/W);
+  let cvd=null;
+  if(coverSrc()){try{cvd=await coverImg(coverSrc(),1240,hpx)}catch(x){cvd=null}}
+  if(!cvd)cvd=gradImg(1240,hpx);
+  doc.addImage(cvd,'JPEG',0,0,W,HH,undefined,'FAST');
+  try{const lg=await logoData();if(lg&&lg.d){const h=12,w=Math.min(h*lg.w/lg.h,54);doc.addImage(lg.d,'PNG',M,12,w,h)}}
+  catch(x){}
+  col(PDFC.sand);doc.setFont('helvetica','bold');doc.setFontSize(40);T('Preventivo',M-2,62);
+  const tit=[q.tipoEv,q.dataEv?'del '+fd(q.dataEv):'',q.luogo?'· '+q.luogo:''].filter(Boolean).join(' ')||cl.nome||'Servizio fotografico';
+  doc.setFontSize(21);doc.splitTextToSize(Zz(tit),W-2*M+8).slice(0,2).forEach((l,ix)=>T(l,M-2,76+ix*9));
+  let y=HH+15,ry=HH+15;
+  col(PDFC.ink);doc.setFont('helvetica','normal');doc.setFontSize(10);
+  if(i.titolare){T(String(i.titolare).toUpperCase(),M,y);y+=5.5}
+  doc.setFont('helvetica','bold');doc.setFontSize(11);T(String(i.nome||'').toUpperCase(),M,y);y+=5;
+  doc.setFont('helvetica','normal');doc.setFontSize(9);col(PDFC.grey);
+  if(i.piva){T('P.IVA: '+i.piva,M,y);y+=4.5}
+  if(i.tel){T(i.tel,M,y);y+=4.5}
+  col(PDFC.ink);doc.setFontSize(10);
+  T('Data: '+dmy(q.data),118,ry);ry+=6;
+  T('Cliente: '+(cl.nome||'-'),118,ry);ry+=6;
+  if(q.scadenza){col(PDFC.grey);doc.setFontSize(9);T('Valido fino al '+dmy(q.scadenza),118,ry);ry+=5}
+  y=Math.max(y,ry)+8;
+  const C1=112,C2=140,C3=168;
+  let tTop=y;
+  str(PDFC.line);doc.setLineWidth(.45);doc.line(M,y,W-M,y);
+  y+=7;col(PDFC.ink);doc.setFont('helvetica','normal');doc.setFontSize(10);T('DESCRIZIONE',M+2,y);
+  doc.setFontSize(8.6);
+  T('Quantità',(C1+C2)/2,y,{align:'center'});
+  T('PREZZO',(C2+C3)/2,y-1.6,{align:'center'});T('listino',(C2+C3)/2,y+2.4,{align:'center'});
+  T('TOTALE',(C3+W-M)/2,y,{align:'center'});
+  y+=6;doc.setLineWidth(.45);doc.line(M,y,W-M,y);
+  const vsep=(a,b)=>{doc.setLineWidth(.2);str(PDFC.line);[C1,C2,C3].forEach(x=>doc.line(x,a,x,b))};
+  for(const r of q.righe.filter(r=>r.d)){
+    const libero=!(+r.p),nome=String(r.d||''),note=String(r.n||'');
+    doc.setFont('helvetica','bold');doc.setFontSize(10);
+    const nmL=doc.splitTextToSize(Zz(nome),C1-M-8);
+    doc.setFont('helvetica','normal');doc.setFontSize(8.6);
+    const bl=note.split(NL).map(s=>s.trim()).filter(Boolean).map(b=>doc.splitTextToSize(Zz(b),C1-M-14));
+    let hR=8+nmL.length*5;bl.forEach(L=>hR+=L.length*4.3);hR+=3;
+    if(y+hR>258){vsep(tTop,y);doc.addPage();y=22;tTop=y;str(PDFC.line);doc.setLineWidth(.45);doc.line(M,y,W-M,y)}
+    let ty=y+7;
+    col(PDFC.ink);doc.setFont('helvetica','bold');doc.setFontSize(10);
+    nmL.forEach(l=>{T(l,M+2,ty);ty+=5});
+    doc.setFont('helvetica','normal');doc.setFontSize(8.6);col(PDFC.grey);
+    bl.forEach(L=>L.forEach((l,ix)=>{if(!ix)T('•',M+3,ty);T(l,M+8,ty);ty+=4.3}));
+    if(!libero){const mid=y+hR/2+1.5;
+      col(PDFC.ink);doc.setFont('helvetica','normal');doc.setFontSize(10);
+      T(String(+r.q||1),(C1+C2)/2,mid,{align:'center'});
+      T(eur(r.p),(C2+C3)/2,mid,{align:'center'});
+      doc.setFont('helvetica','bold');T(eur((+r.q||0)*(+r.p||0)),(C3+W-M)/2,mid,{align:'center'})}
+    y+=hR;str(PDFC.line);doc.setLineWidth(.2);doc.line(M,y,W-M,y)}
+  vsep(tTop,y);
+  y+=14;
+  if(y>232)
+    {doc.addPage();y=26}
+  const y0=y;
+  col(PDFC.ink);doc.setFont('helvetica','bold');doc.setFontSize(9);T('termini e condizioni:',M,y0);
+  let yl=y0+5.5;doc.setFont('helvetica','normal');doc.setFontSize(8);col(PDFC.grey);
+  const tc=[...String(i.cond||'').split(NL),...String(q.note||'').split(NL)].map(s=>s.trim()).filter(Boolean);
+  (tc.length?tc:['Il preventivo si intende valido salvo disponibilita della data.']).slice(0,9).forEach(t=>{
+    doc.splitTextToSize(Zz(t),94).forEach((l,ix)=>{if(!ix)T('•',M+1,yl);T(l,M+5,yl);yl+=4})});
+  let yr=y0,LX=130,RX=W-M;
+  col(PDFC.ink);doc.setFont('helvetica','normal');doc.setFontSize(10);
+  T('Subtotale:',LX,yr);T(eur(c.sub),RX,yr,{align:'right'});yr+=6;
+  if(c.sc){T('Sconto:',LX,yr);T('- '+eur(c.sc),RX,yr,{align:'right'});yr+=6}
+  if(c.iva){T('Imponibile:',LX,yr);T(eur(c.imp),RX,yr,{align:'right'});yr+=6;
+    T('IVA '+(+q.iva)+'%:',LX,yr);T(eur(c.iva),RX,yr,{align:'right'});yr+=6}
+  yr+=3;doc.setFont('helvetica','bold');doc.setFontSize(12.5);
+  T('TOTALE',LX,yr);col(PDFC.green);T(eur(c.tot),RX,yr,{align:'right'});
+  yr+=3.5;doc.setLineWidth(.4);doc.setLineDashPattern([1.1,1.1],0);
+  str(PDFC.dark);doc.line(LX,yr,LX+32,yr);str(PDFC.green);doc.line(RX-32,yr,RX,yr);
+  doc.setLineDashPattern([],0);str(PDFC.line);
+  yr+=7;col(PDFC.ink);doc.setFont('helvetica','bold');doc.setFontSize(10);
+  T('Acconto '+(+(q.acconto??i.acconto)||0)+'%',LX,yr);doc.setFont('helvetica','normal');T(eur(c.acc),RX,yr,{align:'right'});yr+=6;
+  doc.setFont('helvetica','bold');T('Rimanenza',LX,yr);doc.setFont('helvetica','normal');T(eur(c.saldo),RX,yr,{align:'right'});
+  let ys=Math.min(Math.max(yl,yr)+20,276);
+  str(PDFC.dark);doc.setLineWidth(.6);doc.line(M,ys,M+72,ys);
+  col(PDFC.ink);doc.setFont('helvetica','normal');doc.setFontSize(9.5);
+  T('data:',M,ys+7);T(dmy(q.data),M+13,ys+7);
+  T('firma:',M+76,ys+7);T('firma:',138,ys+7);
+  str(PDFC.line);doc.setLineWidth(.3);
+  doc.line(M+88,ys+7.8,M+118,ys+7.8);doc.line(150,ys+7.8,W-M,ys+7.8);
+  for(const n of (q.pag||[])){try{const d=await catPg(n);doc.addPage([297,210],'landscape');doc.addImage(d,'JPEG',0,21.5,297,167,undefined,'FAST')}catch(x){}}
+  return doc}
+makePDF=makePDFv4;
+const pdfCard=()=>{const i=D.imp,cv=coverSrc(),mia=cv&&!PGN.some(n=>cv==='cat-pag'+n+'.jpg');
+  return `<div class="card"><h3>Copertina del preventivo</h3><p class='note'>La fascia in cima al PDF, con sopra il logo e il titolo. Scegli una foto tua: caricala insieme agli altri file del sito, per esempio copertina.jpg, e scrivi qui il suo nome. Le pagine del catalogo hanno gia il logo stampato sopra, quindi si sovrappone. Senza foto resta uno sfondo scuro elegante.</p>
+  <div class="form2"><label>Immagine<select id="i_cov"><option value=""${!cv?' selected':''}>Nessuna foto, sfondo scuro</option>${PGN.map(n=>`<option value="cat-pag${n}.jpg"${cv==='cat-pag'+n+'.jpg'?' selected':''}>Catalogo, pagina ${n}</option>`).join('')}<option value="__c"${mia&&cv?' selected':''}>Una foto mia</option></select></label>
+  <label>Nome del file o indirizzo<input id="i_covsrc" value="${esc(cv)}" placeholder="copertina.jpg"></label>
+  <label>Intestatario sul PDF<input id="i_tit" value="${esc(i.titolare||'')}" placeholder="Nome e cognome"></label></div>
+  <p><button class="btn p" id="spdf">Salva</button></p></div>`};
+document.addEventListener('change',e=>{if(e.target.id==='i_cov'&&e.target.value!=='__c'){const t=$('i_covsrc');if(t)t.value=e.target.value}});
+document.addEventListener('click',async e=>{if(e.target.id!=='spdf')return;
+  const s=$('i_cov').value,src=($('i_covsrc').value||'').trim();
+  D.imp.cover=(s==='__c'?src:s);D.imp.titolare=($('i_tit').value||'').trim();
+  await saveImp();render();toast('Copertina salvata')});
 
 /* ---------- accesso ---------- */
 async function boot(){
