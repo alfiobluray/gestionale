@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f8fafc">
+<title>Ordine di servizio</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ac:#1d4ed8;--ln:#e2e8f0;--mu:#64748b;--ink:#0f172a;--ok:#15803d;--ne:#b91c1c}
+*{box-sizing:border-box}
+body{margin:0;background:#f8fafc;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+.w{max-width:560px;margin:0 auto;padding:28px 18px 60px}
+.top{margin:0;color:var(--mu)}
+h1{margin:6px 0;font:800 30px/1.1 Archivo,Inter,sans-serif}
+.sub{margin:0 0 20px;color:var(--mu)}
+h3{margin:26px 0 10px;font:700 17px Archivo,Inter,sans-serif}
+.box{display:grid;gap:1px;background:var(--ln);border:1px solid var(--ln);border-radius:18px;overflow:hidden}
+.row{display:flex;gap:14px;padding:16px 18px;background:#fff}
+.row svg{flex:none;margin-top:3px}
+.row b{font-size:18px}
+.cell{padding:12px 18px;background:#fff}
+.cell small{color:var(--mu);font-size:14px}
+a{color:var(--ac)}
+.btn{display:block;width:100%;text-align:center;margin:14px 0 6px;padding:14px;border:1px solid var(--ln);border-radius:16px;background:#fff;color:var(--ink);font:700 16px Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer;min-height:48px}
+.lnk{display:block;width:100%;border:0;background:none;color:var(--ac);cursor:pointer;min-height:44px;font:inherit}
+.ans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.ans button{min-height:54px;border-radius:16px;border:1.5px solid var(--ln);background:#fff;font:700 16px Inter,system-ui,sans-serif;color:var(--ink);cursor:pointer}
+.ans button.si.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.ans button.no.on{background:var(--ne);border-color:var(--ne);color:#fff}
+.ans button:disabled{opacity:.6}
+.st{margin:12px 0 0;text-align:center;font-size:14px;color:var(--mu);min-height:21px}
+.err{margin:60px 0;text-align:center;color:var(--mu)}
+.foot{margin-top:34px;text-align:center;color:var(--mu);font-size:13px}
+</style>
+</head>
+<body>
+<div class="w" id="app"><p class="err">Carico l’ordine…</p></div>
+<script src="config.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const tok=new URLSearchParams(location.search).get('t')||'';
+const H={'apikey':SUPA_KEY,'Content-Type':'application/json'};
+const rpc=(fn,body)=>fetch(SUPA_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:H,body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(t=>t?JSON.parse(t):null);
+const pd=s=>{const [y,m,d]=(s||'').split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const dataTxt=o=>cap(pd(o.data).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'}));
+const oraTxt=o=>o.ora?(o.ora+(o.oraFine?' - '+o.oraFine:'')):'';
+const maps=l=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l);
+function when(o){const S=pd(o.data),all=!o.ora;let E;if(all){E=new Date(S);E.setDate(E.getDate()+1)}else{const [h,m]=o.ora.split(':').map(Number);S.setHours(h,m,0,0);E=new Date(S);if(o.oraFine){const [h2,m2]=o.oraFine.split(':').map(Number);E.setHours(h2,m2,0,0);if(E<=S)E.setDate(E.getDate()+1)}else E.setHours(E.getHours()+2)}return {S,E,all}}
+const cf=(d,all)=>iso(d).replace(/-/g,'')+(all?'':'T'+pad(d.getHours())+pad(d.getMinutes())+'00');
+function gcal(o){const w=when(o);return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(o.titolo+' - '+o.task)+'&dates='+cf(w.S,w.all)+'/'+cf(w.E,w.all)+'&ctz=Europe%2FRome&location='+encodeURIComponent(o.location||'')+'&details='+encodeURIComponent('Mansione: '+o.task+(o.note?'\n'+o.note:''))}
+function ics(o){const w=when(o),BS='\\',CR='\r',NL='\n',T=s=>String(s??'').split(BS).join(BS+BS).split(',').join(BS+',').split(';').join(BS+';').split(NL).join(BS+'n');
+  const n=new Date(),st=n.getUTCFullYear()+pad(n.getUTCMonth()+1)+pad(n.getUTCDate())+'T'+pad(n.getUTCHours())+pad(n.getUTCMinutes())+pad(n.getUTCSeconds())+'Z';
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Trinacria//Ordine//IT','BEGIN:VEVENT','UID:'+tok+'@trinacria','DTSTAMP:'+st,w.all?'DTSTART;VALUE=DATE:'+cf(w.S,1):'DTSTART:'+cf(w.S),w.all?'DTEND;VALUE=DATE:'+cf(w.E,1):'DTEND:'+cf(w.E),'SUMMARY:'+T(o.titolo+' - '+o.task),...(o.location?['LOCATION:'+T(o.location)]:[]),'DESCRIPTION:'+T('Mansione: '+o.task+(o.note?NL+o.note:'')),'BEGIN:VALARM','TRIGGER:-PT2H','ACTION:DISPLAY','DESCRIPTION:Promemoria','END:VALARM','END:VEVENT','END:VCALENDAR'];return L.join(CR+NL)+CR+NL}
+const ic=p=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>`;
+const row=(p,t,x)=>`<div class="row">${ic(p)}<div><b>${esc(t)}</b>${x||''}</div></div>`;
+const sec=(t,h)=>`<h3>${t}</h3><div class="box">${h}</div>`;
+const cell=h=>`<div class="cell">${h}</div>`;
+let O=null,S='Inviato';
+function paint(){const o=O;
+  const stTxt=S==='Presente'?'Hai risposto: Sì, ci sono. Grazie!':S==='Non disponibile'?'Hai risposto: No, non ci sono. Grazie, ti abbiamo segnato.':'';
+  document.title=o.titolo+' · Ordine di servizio';
+  $('app').innerHTML=`<p class="top">${esc(o.studio)} · Ordine di servizio</p><h1>${esc(o.titolo)}</h1><p class="sub">Per ${esc(o.nome)}, ${esc(o.task)}</p>`+
+  `<div class="box">${row('M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',dataTxt(o))}${oraTxt(o)?row('M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2',oraTxt(o)):''}${o.location?row('M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11zM12 12a2.5 2.5 0 100-5 2.5 2.5 0 000 5z',o.location,`<br><a href="${esc(maps(o.location))}" target="_blank" rel="noopener">Apri in Mappe</a>`):''}</div>`+
+  `<a class="btn" href="${esc(gcal(o))}" target="_blank" rel="noopener">Aggiungi al calendario</a><button class="lnk" id="ics">Oppure scarica l’invito (.ics)</button>`+
+  ((o.others||[]).length?sec('Con te ci sono',o.others.map(x=>cell(`<small>${esc(x.task)}</small><br>${esc(x.nome)}`)).join('')):'')+
+  ((o.serv||[]).length?sec('Servizi previsti',o.serv.map(x=>cell(esc(x))).join('')):'')+
+  (o.note?sec('Istruzioni per te',cell(esc(o.note).replace(/\n/g,'<br>'))):'')+
+  `<h3>Ci sei?</h3><div class="ans"><button class="si ${S==='Presente'?'on':''}" data-r="Presente">Sì, ci sono</button><button class="no ${S==='Non disponibile'?'on':''}" data-r="Non disponibile">No, non ci sono</button></div><p class="st" id="st">${stTxt}</p>`+
+  `<p class="foot">${esc(o.studio)}${o.tel?' · '+esc(o.tel):''}</p>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!O)return;
+  if(b.id==='ics'){const u=URL.createObjectURL(new Blob([ics(O)],{type:'text/calendar'})),a=document.createElement('a');a.href=u;a.download='ordine.ics';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+  if(b.dataset.r){const r=b.dataset.r;document.querySelectorAll('.ans button').forEach(x=>x.disabled=true);$('st').textContent='Invio…';
+    try{await rpc('rispondi_ordine',{t:tok,s:r});S=r;paint()}catch(x){document.querySelectorAll('.ans button').forEach(y=>y.disabled=false);$('st').textContent='Non sono riuscito a inviare la risposta. Riprova.'}}});
+(async()=>{
+  if(!tok||tok.length<10){$('app').innerHTML='<p class="err">Link non valido.</p>';return}
+  try{const r=await rpc('get_ordine',{t:tok});if(!r){$('app').innerHTML='<p class="err">Ordine non trovato. Chiedi un nuovo link.</p>';return}O=r.dati;S=r.stato;paint()}
+  catch(x){$('app').innerHTML='<p class="err">Non riesco a caricare l’ordine. Riprova tra poco.</p>'}
+})();
+})();
+</script>
+</body>
+</html>
