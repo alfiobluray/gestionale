@@ -246,7 +246,7 @@ function qtext(){const sel=$('qtx'),pre=$('qpre');if(!sel||!pre)return;const q=D
 const phoneWA=t=>{let n=String(t||'').replace(/[^\d+]/g,'');if(n.startsWith('+'))n=n.slice(1);else if(n.startsWith('00'))n=n.slice(2);else if(n.length>=9&&n.length<=10&&n.startsWith('3'))n='39'+n;return n.replace(/\D/g,'')};
 function links(){const sel=$('qtx');if(!sel)return;const q=D.preventivi.find(x=>x.id===sel.value);if(!q)return;const c=D.clienti.find(x=>x.id===q.cliente)||{};
   const txt=$('qpre').textContent;
-  $('wa').href='https://wa.me/'+phoneWA(c.tel)+'?text='+encodeURIComponent(txt);
+  $('wa').href=waUrl(phoneWA(c.tel),txt);
   $('ml').href='mailto:'+(c.email||'')+'?subject='+encodeURIComponent('Preventivo '+(D.imp.nome||''))+'&body='+encodeURIComponent(txt);
   $('snote').textContent=(puoCondividere()?'«Invia con PDF» apre la condivisione del telefono: scegli WhatsApp e il contatto, e il PDF parte come allegato. I pulsanti WhatsApp ed Email mandano solo il testo. ':'Su questo dispositivo il PDF non si può allegare da solo: scaricalo e allegalo a mano. ')+(c.tel?'':'Manca il telefono del cliente. ')+(c.email?'Email del cliente: '+c.email:'Manca l’email del cliente.')}
 async function logoData(){if(!logoOk())return null;try{return await new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');const k=Math.min(1,400/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res({d:c.toDataURL('image/png'),w:c.width,h:c.height})};im.onerror=rej;im.src=D.imp.logo})}catch(x){return null}}
@@ -369,7 +369,7 @@ function pvListino(){if(!D.catalogo.length)return `<div class='empty'>Il listino
 function pvRows(){return PV.righe.length?PV.righe.map((r,i)=>`<div class='prow'><div class='pm'><input data-pr='d' data-i='${i}' value='${esc(r.d)}' placeholder='Descrizione' aria-label='Servizio'><button class='btn' data-pv='del' data-i='${i}' aria-label='Rimuovi'>×</button></div><div class='pn'><label>Qtà<input type='number' min='0' step='1' data-pr='q' data-i='${i}' value='${esc(r.q)}'></label><label>Prezzo €<input type='number' min='0' step='0.01' data-pr='p' data-i='${i}' value='${esc(r.p)}'></label><span class='pt' data-rt='${i}'>${eur((+r.q||0)*(+r.p||0))}</span></div></div>`).join(''):`<div class='empty'>Scegli i servizi dal listino</div>`}
 function qMsg(q){const c=calcQ(q),cl=D.clienti.find(x=>x.id===q.cliente)||{},i=D.imp,first=cl.tipo==='Privato'?String(cl.nome||'').split(' ')[0]:cl.nome;
   const ev=[q.tipoEv,q.dataEv?'del '+fd(q.dataEv):'',q.luogo?'presso '+q.luogo:''].filter(Boolean).join(' ');
-  return ['Ciao '+B(first||'')+',','ti invio il preventivo di *'+B(i.nome||'Trinacria Fotografia')+'*'+(ev?' per il tuo evento ('+B(ev)+')':'')+':','',
+  return ICO(['Ciao '+B(first||'')+',','ti invio il preventivo di *'+B(i.nome||'Trinacria Fotografia')+'*'+(ev?' per il tuo evento ('+B(ev)+')':'')+':','',
     '\u{1F4CB} Servizi:',
     ...q.righe.filter(r=>r.d).map(r=>'\u2022 '+B(r.d)+(r.q>1?' x'+r.q:'')+': *'+eur(r.q*r.p)+'*'),
     ...(c.sc?['\u{1F381} Sconto: *- '+eur(c.sc)+'*']:[]),
@@ -377,9 +377,9 @@ function qMsg(q){const c=calcQ(q),cl=D.clienti.find(x=>x.id===q.cliente)||{},i=D
     '\u{1F4B0} Acconto '+(+(q.acconto??i.acconto)||0)+'%: *'+eur(c.acc)+'* per confermare la data',
     ...(q.scadenza?['\u23F3 Valido fino al *'+fd(q.scadenza)+'*']:[]),
     ...(i.iban?['\u{1F3E6} IBAN: '+String(i.iban).replace(/\s+/g,'').replace(/(.{4})/g,'$1 ').trim()]:[]),
-    '','\u{1F4CE} Trovi tutti i dettagli nel PDF allegato.','',i.nome||'',i.tel||''].join(NL)}
+    '','\u{1F4CE} Trovi tutti i dettagli nel PDF allegato.','',i.nome||'',i.tel||''].join(NL))}
 function pvMsg(){return qMsg(PV)}
-function pvLinks(){const wa=$('wa'),ml=$('ml');if(!wa)return;const cl=D.clienti.find(x=>x.id===PV.cliente)||{},t=pvMsg();wa.href='https://wa.me/'+phoneWA(cl.tel)+'?text='+encodeURIComponent(t);ml.href='mailto:'+(cl.email||'')+'?subject='+encodeURIComponent('Preventivo '+(D.imp.nome||''))+'&body='+encodeURIComponent(t);const n=$('pvnote');if(n)n.textContent=(puoCondividere()?'«Invia con PDF» apre la condivisione del telefono: scegli WhatsApp e il contatto, e il PDF parte come allegato. Con i pulsanti WhatsApp o Email parte solo il testo. ':'Su questo dispositivo il PDF non si può allegare da solo: scaricalo e allegalo a mano. ')+(cl.tel?'':'Manca il telefono del cliente. ')+(cl.email?'':'Manca l’email del cliente.')}
+function pvLinks(){const wa=$('wa'),ml=$('ml');if(!wa)return;const cl=D.clienti.find(x=>x.id===PV.cliente)||{},t=pvMsg();wa.href=waUrl(phoneWA(cl.tel),t);ml.href='mailto:'+(cl.email||'')+'?subject='+encodeURIComponent('Preventivo '+(D.imp.nome||''))+'&body='+encodeURIComponent(t);const n=$('pvnote');if(n)n.textContent=(puoCondividere()?'«Invia con PDF» apre la condivisione del telefono: scegli WhatsApp e il contatto, e il PDF parte come allegato. Con i pulsanti WhatsApp o Email parte solo il testo. ':'Su questo dispositivo il PDF non si può allegare da solo: scaricalo e allegalo a mano. ')+(cl.tel?'':'Manca il telefono del cliente. ')+(cl.email?'':'Manca l’email del cliente.')}
 function pvTotals(){const el=$('pvt');if(!el)return;const c=calcQ(PV),warn=[];
   PV.righe.forEach(r=>{const it=D.catalogo.find(x=>x.id===r.k);if(it&&it.inc)it.inc.forEach(k=>{const o=PV.righe.find(x=>x.k===k);if(o)warn.push(esc(it.nome)+' include già '+esc(o.d)+': valuta di toglierlo.')})});
   const op=D.catalogo.find(p=>p.id==='lst_operatore');if(op&&(+PV.invitati||0)>90&&!PV.righe.some(r=>r.k==='lst_operatore'))warn.push(`Oltre 90 invitati serve un operatore extra. <button class='btn' data-pv='addop'>Aggiungi (${eur(op.prezzo)})</button>`);
@@ -677,16 +677,16 @@ async function pushOrder(ev,m,persist){if(!m.tok){m.tok=rtok();persist=true}if(!
   if(persist)await put('eventi',ev);
   if(!DB)return false;try{const {error}=await SB.rpc('crea_ordine',{t:m.tok,d:orderPayload(ev,m)});if(error)throw error;return true}catch(e){console.error(e);toast('Ordine non aggiornato online');return false}}
 let _pt;const schedPush=(ev,m)=>{clearTimeout(_pt);_pt=setTimeout(()=>pushOrder(ev,m,false),800)};
-const tmLink=(ev,m)=>'https://wa.me/'+phoneWA((D.staff.find(x=>x.id===m.s)||{}).tel)+'?text='+encodeURIComponent(m.msg||tmMsg(ev,m));
+const tmLink=(ev,m)=>waUrl(phoneWA((D.staff.find(x=>x.id===m.s)||{}).tel),m.msg||tmMsg(ev,m));
 function tmMsg(ev,m){if(!m.tok)m.tok=rtok();const s=D.staff.find(x=>x.id===m.s)||{},n=nice(String(s.nome||'').split(' ')[0]);
-  return ['Ciao '+n+',','ordine di servizio: *'+B(ev.titolo)+'*','',
+  return ICO(['Ciao '+n+',','ordine di servizio: *'+B(ev.titolo)+'*','',
     '🗓️ Data: *'+B(ordDate(ev))+'*',
     ...(ordTime(ev)?['⏰ Orario: *'+B(ordTime(ev))+'*']:[]),
     ...(ev.location?['📍 Luogo: *'+B(ev.location)+'*']:[]),
     'Mansione: '+B(m.task),
     ...(m.note?['','📝 Istruzioni: '+B(m.note)]:[]),
     '','📋 Apri l’ordine completo, aggiungilo al calendario e conferma qui:',ordUrl(m),
-    '',D.imp.nome||''].join(NL)}
+    '',D.imp.nome||''].join(NL))}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-tw]');if(!t||!cur||cur.c!=='eventi'||!cur.id)return;const ev=D.eventi.find(x=>x.id===cur.id),m=ev&&(ev.team||[]).find(x=>x.s===t.dataset.tw);if(m)pushOrder(ev,m,true)},true);
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!cur||cur.c!=='eventi'||!cur.id)return;const sid=t.dataset.tn!==undefined?t.dataset.tn:t.dataset.tsv;if(sid===undefined)return;const ev=D.eventi.find(x=>x.id===cur.id),m=ev&&(ev.team||[]).find(x=>x.s===sid);if(m&&m.tok)schedPush(ev,m)});
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!cur||cur.c!=='eventi'||!cur.id)return;if(t.dataset.tk===undefined&&t.dataset.tsv===undefined&&t.dataset.tn===undefined)return;const ev=D.eventi.find(x=>x.id===cur.id),m=ev&&(ev.team||[]).find(x=>x.s===(t.dataset.tk||t.dataset.tsv||t.dataset.tn));if(m&&m.tok)setTimeout(()=>schedPush(ev,m),300)});
@@ -774,7 +774,7 @@ function applySfondo(){
   if(s.tipo==='logo'&&temaChiaro())d.style.filter='invert(1)';
   el.appendChild(d);
 }
-const sfCard=()=>{const s=sf();return novCard()+`<div class="card"><h3>Sfondo dell’app</h3><p class='note'>Dietro le schede. Con uno sfondo attivo le schede diventano leggermente trasparenti.</p>
+const sfCard=()=>{const s=sf();return novCard()+icoCard()+`<div class="card"><h3>Sfondo dell’app</h3><p class='note'>Dietro le schede. Con uno sfondo attivo le schede diventano leggermente trasparenti.</p>
 <div class='sfg'>${SFT.map(([id,n,d])=>`<button type='button' class='tm${s.tipo===id?' on':''}' data-sf='${id}' aria-pressed='${s.tipo===id}'><strong>${n}</strong><small>${d}</small></button>`).join('')}</div>
 ${s.tipo==='img'?`<label class='fl'>Pagina del catalogo<select id='sfpg'><option value=''>Indirizzo personalizzato</option>${PGN.map(n=>`<option value='cat-pag${n}.jpg'${s.src==='cat-pag'+n+'.jpg'?' selected':''}>${n}. ${PGT[n-1]}</option>`).join('')}</select></label>
 <label class='fl'>Indirizzo dell’immagine<input id='sfsrc' value='${esc(s.src)}' placeholder='Es. sfondo.jpg oppure https://…'></label>`:''}
@@ -823,17 +823,17 @@ function accSel(){const f=filt.acc||'aperti';let L=accRighe();
   else if(f==='saldati')L=L.filter(o=>o.res<=0.004);
   return L.sort((a,b)=>f==='saldati'?(b.e.data||'').localeCompare(a.e.data||''):(a.e.data||'').localeCompare(b.e.data||''))}
 function accMsg(o){const c=D.clienti.find(x=>x.id===o.e.cliente)||{},n=nice(String(c.nome||'').split(' ')[0]),L=accDi(o.e.id);
-  return [n?'Ciao '+n+',':'Buongiorno,','ti scrivo per *'+B(o.e.titolo)+'*'+(o.e.data?' del *'+dmy(o.e.data)+'*':'')+'.','',
+  return ICO([n?'Ciao '+n+',':'Buongiorno,','ti scrivo per *'+B(o.e.titolo)+'*'+(o.e.data?' del *'+dmy(o.e.data)+'*':'')+'.','',
     '💶 Totale concordato: *'+eur(o.tot)+'*',
     ...(L.length?L.map(m=>'✅ '+(m.cat==='Saldo'?'Saldo':'Acconto')+' del '+dmy(m.data)+': *'+eur(m.importo)+'*'):['ℹ️ Nessun acconto ricevuto finora.']),
     '⏳ Resta da saldare: *'+eur(o.res)+'*','',
     ...(D.imp.iban?['🏦 Puoi usare questo IBAN:',String(D.imp.iban).replace(/\s+/g,'').replace(/(.{4})/g,'$1 ').trim(),'']:[]),
-    'Grazie!',D.imp.nome||''].join(NL)}
+    'Grazie!',D.imp.nome||''].join(NL))}
 function accRic(o,m){const c=D.clienti.find(x=>x.id===o.e.cliente)||{},n=nice(String(c.nome||'').split(' ')[0]);
-  return [n?'Ciao '+n+',':'Buongiorno,','✅ ho registrato '+(m.cat==='Saldo'?'il saldo':'l’acconto')+' di *'+eur(m.importo)+'* del '+dmy(m.data)+' per *'+B(o.e.titolo)+'*.',
-    o.res>0.004?'⏳ Resta da saldare: *'+eur(o.res)+'*.':'🎉 Il servizio risulta saldato per intero.','','Grazie!',D.imp.nome||''].join(NL)}
+  return ICO([n?'Ciao '+n+',':'Buongiorno,','✅ ho registrato '+(m.cat==='Saldo'?'il saldo':'l’acconto')+' di *'+eur(m.importo)+'* del '+dmy(m.data)+' per *'+B(o.e.titolo)+'*.',
+    o.res>0.004?'⏳ Resta da saldare: *'+eur(o.res)+'*.':'🎉 Il servizio risulta saldato per intero.','','Grazie!',D.imp.nome||''].join(NL))}
 const accWa=(o,txt)=>{const c=D.clienti.find(x=>x.id===o.e.cliente)||{},t=phoneWA(c.tel);
-  return t?'https://wa.me/'+t+'?text='+encodeURIComponent(txt):''};
+  return t?waUrl(t,txt):''};
 V.acconti=function(){
   const f=filt.acc||'aperti',TL=accSel(),L=TL.slice(0,60),ap=accRighe().filter(o=>o.res>0.004&&o.e.stato!=='Annullato');
   const tres=r2(ap.reduce((a,o)=>a+o.res,0)),tpag=r2(ap.reduce((a,o)=>a+o.pg,0)),lat=ap.filter(o=>o.e.data&&o.e.data<today).length;
@@ -886,8 +886,11 @@ document.addEventListener('click',async e=>{
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- versione e novita ---------- */
-const VER='2.0.1';
+const VER='2.0.2';
 const NOVITA=[
+ ['2.0.2','13 dicembre 2026',[
+  'WhatsApp dal computer si apre nel browser invece che nell’app, cosi le icone non si rompono.',
+  'Nuova scelta nelle impostazioni fra icone complete, semplici o nessuna.']],
  ['2.0.1','13 dicembre 2026',[
   'Consegna: i pulsanti sono diventati link veri, cosi si aprono anche da iPhone.',
   'Corrette le icone del messaggio della galleria, che uscivano come codice.']],
@@ -994,11 +997,11 @@ async function pushGal(e){if(!galPronta(e)){toast('Prima aggiungi il link della 
   try{const {error}=await SB.rpc('crea_ordine',{t:e.tokGal,d:galData(e)});if(error)throw error;return true}
   catch(x){console.error(x);toast('Pagina di consegna non aggiornata online');return true}}
 function galMsg(e){const c=D.clienti.find(x=>x.id===e.cliente)||{},n=nice(String(c.nome||'').split(' ')[0]);
-  return [n?'Ciao '+B(n)+',':'Buongiorno,','📸 le foto di *'+B(e.titolo)+'* sono pronte!','',
+  return ICO([n?'Ciao '+B(n)+',':'Buongiorno,','📸 le foto di *'+B(e.titolo)+'* sono pronte!','',
     '🖼️ Apri la tua galleria qui:',e.tokGal?galUrl(e):String(e.galleria||''),'',
     ...(e.codGal?['🔑 Codice di accesso: *'+B(e.codGal)+'*']:[]),
     ...(e.scadGal?['⏳ Resta online fino al *'+dmy(e.scadGal)+'*']:[]),
-    '','Buona visione!',D.imp.nome||''].join(NL)}
+    '','Buona visione!',D.imp.nome||''].join(NL))}
 function galSel(){const f=filt.cons||'da';
   let L=D.eventi.filter(e=>e.stato!=='Annullato'&&(e.data||'')<=add(1));
   if(f==='da')L=L.filter(e=>e.stato!=='Consegnato');
@@ -1017,7 +1020,7 @@ V.consegna=function(){
       ${e.codGal?`<div class="accr"><span class="dt">Codice</span><b>${esc(e.codGal)}</b></div>`:''}
       ${e.scadGal?`<div class="accr"><span class="dt">Online fino al</span><b class="${e.scadGal<today?'late':''}">${fd(e.scadGal)}</b></div>`:''}
       ${e.consegna?`<div class="accr"><span class="dt">Consegnata il</span><b>${fd(e.consegna)}</b></div>`:''}
-      <div class="acca">${wa?`<a class="btn p" href="${esc('https://wa.me/'+wa+'?text='+encodeURIComponent(galMsg(e)))}" target="_blank" rel="noopener">Invia la galleria</a>`:''}<a class="btn" href="${esc(galUrl(e))}" target="_blank" rel="noopener">Vedi la pagina</a><button type="button" class="btn" data-gal="copy" data-e="${esc(e.id)}">Copia testo</button>${e.stato!=='Consegnato'?`<button type="button" class="btn" data-gal="done" data-e="${esc(e.id)}">Segna come consegnato</button>`:''}<button type="button" class="btn" data-ed="eventi:${esc(e.id)}">Apri evento</button></div>
+      <div class="acca">${wa?`<a class="btn p" href="${esc(waUrl(wa,galMsg(e)))}" target="_blank" rel="noopener">Invia la galleria</a>`:''}<a class="btn" href="${esc(galUrl(e))}" target="_blank" rel="noopener">Vedi la pagina</a><button type="button" class="btn" data-gal="copy" data-e="${esc(e.id)}">Copia testo</button>${e.stato!=='Consegnato'?`<button type="button" class="btn" data-gal="done" data-e="${esc(e.id)}">Segna come consegnato</button>`:''}<button type="button" class="btn" data-ed="eventi:${esc(e.id)}">Apri evento</button></div>
       ${wa?'':'<p class="note" style="margin:8px 0 0">Manca il telefono del cliente: il testo lo copi e lo incolli dove vuoi.</p>'}`
      :`<p class="note" style="margin:10px 0 0">Nessun link della galleria.</p><div class="acca"><button type="button" class="btn p" data-ed="eventi:${esc(e.id)}">Aggiungi il link</button></div>`}
     </div>`}).join('')
@@ -1035,6 +1038,20 @@ function copiaManuale(txt){const w=document.createElement('div');w.className='cp
   w.innerHTML='<p class="note">Tieni premuto sul testo, scegli Seleziona tutto e poi Copia.</p><textarea rows="12" readonly></textarea><button type="button" class="btn p">Chiudi</button>';
   w.querySelector('textarea').value=txt;w.querySelector('button').onclick=()=>w.remove();
   (dlg.open?dlg:document.body).appendChild(w);w.querySelector('textarea').focus()}
+
+/* ---------- link di WhatsApp e icone ---------- */
+const suTelefono=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
+const waUrl=(n,t)=>suTelefono()?'https://wa.me/'+n+'?text='+encodeURIComponent(t)
+  :'https://web.whatsapp.com/send?'+(n?'phone='+n+'&':'')+'text='+encodeURIComponent(t);
+const ICOS=[['\u{1F4F8}','✦'],['\u{1F5BC}️','►'],['\u{1F511}','✱'],['\u{1F5D3}️','⏰'],['\u{1F4CD}','⚑'],['\u{1F4DD}','✎'],['\u{1F4CB}','►'],['\u{1F4B6}','€'],['\u{1F4B0}','◆'],['\u{1F381}','★'],['\u{1F3E6}','▪'],['\u{1F4CE}','►'],['\u{1F389}','★'],['ℹ️','ℹ'],['⏰','⏰'],['⏳','⏳'],['✅','✅'],['❌','✖']];
+const ICOV=[['full','Complete','Le icone a colori. Perfette dal telefono.'],['simple','Semplici','Simboli che si vedono bene anche da WhatsApp sul computer.'],['none','Nessuna','Solo testo, senza icone.']];
+function ICO(t){const m=D.imp.icone||'full';if(m==='full')return t;
+  let o=t;for(const [a,b] of ICOS)o=o.split(a).join(m==='none'?'':b);
+  return m==='none'?o.split(NL).map(l=>l.replace(/^[ \t]+/,'')).join(NL):o}
+const icoCard=()=>{const m=D.imp.icone||'full';return `<div class="card"><h3>Icone nei messaggi</h3><p class='note'>WhatsApp sul computer a volte non riesce a leggere le icone a colori e mostra un quadratino. Dal telefono funzionano sempre. Se ti capita dal computer, scegli «Semplici».</p><div class='sfg'>${ICOV.map(([id,n,d])=>`<button type='button' class='tm${m===id?' on':''}' data-ico='${id}' aria-pressed='${m===id}'><strong>${n}</strong><small>${d}</small></button>`).join('')}</div><pre class='icoex'>${esc(ICO('\u{1F4F8} le foto di *Matrimonio Russo* sono pronte!'+NL+'\u{1F5BC}️ Apri la tua galleria qui:'+NL+'\u{1F511} Codice: *RUSSO26*'+NL+'⏳ Fino al *31/03/2027*'))}</pre></div>`};
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-ico]');if(!b)return;
+  D.imp.icone=b.dataset.ico;render();await saveImp()});
+document.head.insertAdjacentHTML('beforeend','<style>.icoex{white-space:pre-wrap;font:13px/1.6 Inter,system-ui,sans-serif;background:var(--pn2);border-radius:12px;padding:12px;margin:12px 0 0}</style>');
 
 /* ---------- accesso ---------- */
 async function boot(){
