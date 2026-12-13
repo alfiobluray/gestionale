@@ -754,6 +754,67 @@ document.addEventListener('change',async e=>{const t=e.target;
   if(t.id==='sfsrc'){applySfondo();await saveImp()}
   if(t.id==='sfpg'&&t.value){D.imp.sfondo=Object.assign(sf(),{src:t.value});applySfondo();render();await saveImp()}});
 
+/* ---------- acconti e saldi ---------- */
+IC.acconti='M12 8c4.4 0 8-1.1 8-2.5S16.4 3 12 3 4 4.1 4 5.5 7.6 8 12 8zM4 5.5v13C4 19.9 7.6 21 12 21s8-1.1 8-2.5v-13M4 12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5';
+(NAV.find(g=>g[0]==='Denaro e studio')||[0,[]])[1].unshift(['acconti','Acconti']);
+document.head.insertAdjacentHTML('beforeend','<style>'+`
+.accb{height:8px;border-radius:99px;background:var(--pn2);overflow:hidden;margin:10px 0 4px}
+.accb i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--ac2))}
+.accn{display:flex;flex-wrap:wrap;gap:14px 26px;margin:8px 0 2px}
+.accn div{min-width:92px}.accn span{display:block;font-size:12px;color:var(--mu)}
+.accn b{font-size:19px;font-family:Archivo,Inter,sans-serif}
+.accr{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--ln);font-size:14px;flex-wrap:wrap}
+.accr .dt{color:var(--mu);min-width:92px}.accr .im{font-weight:600;margin-left:auto}
+.acca{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.acca a.btn,.accr a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center}
+.accr a.btn,.accr .btn{min-height:34px;padding:0 12px}
+.late{color:var(--ne);font-weight:600}
+`+'</style>');
+
+const dmy=x=>x?pd(x).toLocaleDateString('it-IT'):'';
+const accDi=eid=>D.movimenti.filter(m=>m.evento===eid&&m.tipo==='Entrata').sort((a,b)=>(a.data||'').localeCompare(b.data||''));
+const r2=n=>Math.round((+n||0)*100)/100;
+function accRighe(){return D.eventi.filter(e=>(+e.prezzo||0)>0).map(e=>{const tot=r2(e.prezzo),pg=r2(pagato(e.id));return {e,tot,pg,res:r2(tot-pg)}})}
+function accSel(){const f=filt.acc||'aperti';let L=accRighe();
+  if(f==='aperti')L=L.filter(o=>o.res>0.004&&o.e.stato!=='Annullato');
+  else if(f==='saldati')L=L.filter(o=>o.res<=0.004);
+  return L.sort((a,b)=>f==='saldati'?(b.e.data||'').localeCompare(a.e.data||''):(a.e.data||'').localeCompare(b.e.data||''))}
+function accMsg(o){const c=D.clienti.find(x=>x.id===o.e.cliente)||{},n=nice(String(c.nome||'').split(' ')[0]),L=accDi(o.e.id);
+  return [n?'Ciao '+n+',':'Buongiorno,','ti scrivo per '+o.e.titolo+(o.e.data?' del '+dmy(o.e.data):'')+'.','',
+    'Totale concordato: '+eur(o.tot),
+    ...(L.length?L.map(m=>(m.cat==='Saldo'?'Saldo':'Acconto')+' del '+dmy(m.data)+': '+eur(m.importo)):['Nessun acconto ricevuto finora.']),
+    'Resta da saldare: '+eur(o.res),'',
+    ...(D.imp.iban?['Puoi usare questo IBAN:',String(D.imp.iban).replace(/\s+/g,'').replace(/(.{4})/g,'$1 ').trim(),'']:[]),
+    'Grazie!',D.imp.nome||''].join(NL)}
+function accRic(o,m){const c=D.clienti.find(x=>x.id===o.e.cliente)||{},n=nice(String(c.nome||'').split(' ')[0]);
+  return [n?'Ciao '+n+',':'Buongiorno,','ho registrato '+(m.cat==='Saldo'?'il saldo':'l’acconto')+' di '+eur(m.importo)+' del '+dmy(m.data)+' per '+o.e.titolo+'.',
+    o.res>0.004?'Resta da saldare: '+eur(o.res)+'.':'Il servizio risulta saldato per intero.','','Grazie!',D.imp.nome||''].join(NL)}
+const accWa=(o,txt)=>{const c=D.clienti.find(x=>x.id===o.e.cliente)||{},t=phoneWA(c.tel);
+  return t?'https://wa.me/'+t+'?text='+encodeURIComponent(txt):''};
+V.acconti=function(){
+  const f=filt.acc||'aperti',TL=accSel(),L=TL.slice(0,60),ap=accRighe().filter(o=>o.res>0.004&&o.e.stato!=='Annullato');
+  const tres=r2(ap.reduce((a,o)=>a+o.res,0)),tpag=r2(ap.reduce((a,o)=>a+o.pg,0)),lat=ap.filter(o=>o.e.data&&o.e.data<today).length;
+  const sel=`<select id="facc" class="btn">${[['aperti','Da incassare'],['saldati','Gia saldati'],['tutti','Tutti i lavori']].map(([v,n])=>`<option value="${v}"${f===v?' selected':''}>${n}</option>`).join('')}</select>`;
+  return head('Acconti e saldi','Ogni lavoro con il totale, gli acconti ricevuti e quanto resta da incassare.',sel)+
+  `<div class="kpis"><div class="kpi hero"><span>Da incassare</span><b>${eur(tres)}</b></div><div class="kpi"><span>Acconti gia ricevuti</span><b>${eur(tpag)}</b></div><div class="kpi"><span>Lavori in sospeso</span><b>${ap.length}</b></div><div class="kpi"><span>Data gia passata</span><b${lat?' class="late"':''}>${lat}</b></div></div>`+
+  (L.length?L.map(o=>{
+    const cl=D.clienti.find(x=>x.id===o.e.cliente)||{},L2=accDi(o.e.id),pc=o.tot?Math.min(100,Math.round(o.pg/o.tot*100)):0;
+    const late=o.res>0.004&&o.e.data&&o.e.data<today;
+    const wa=accWa(o,accMsg(o));
+    return `<div class="card"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:200px"><h3>${esc(o.e.titolo)}</h3><p class="note" style="margin:4px 0 0">${cl.nome?esc(cl.nome)+' &middot; ':''}${o.e.data?`<span class="${late?'late':''}">${fd(o.e.data)}</span>`:'senza data'} ${tag(o.e.stato)}</p></div></div>
+    <div class="accb"><i style="width:${pc}%"></i></div>
+    <div class="accn"><div><span>Totale</span><b>${eur(o.tot)}</b></div><div><span>Incassato</span><b>${eur(o.pg)}</b></div><div><span>Residuo</span><b class="${o.res>0.004?'late':''}">${eur(o.res)}</b></div><div><span>Pagato</span><b>${pc}%</b></div></div>
+    ${L2.length?L2.map(m=>{const w=accWa(o,accRic(o,m));return `<div class="accr"><span class="dt">${dmy(m.data)}</span><span>${esc(m.cat||'Acconto')}${m.metodo&&m.metodo!=='Non indicato'?' &middot; '+esc(m.metodo):''}</span><span class="im">${eur(m.importo)}</span><button type="button" class="btn" data-ed="movimenti:${esc(m.id)}">Modifica</button>${w?`<a class="btn" href="${esc(w)}" target="_blank" rel="noopener">Ricevuta</a>`:''}</div>`}).join(''):'<div class="accr"><span class="dt">Nessun acconto registrato</span></div>'}
+    <div class="acca"><button type="button" class="btn p" data-ac="add" data-e="${esc(o.e.id)}">+ Registra acconto</button>${o.res>0.004?(wa?`<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Promemoria WhatsApp</a>`:'')+`<button type="button" class="btn" data-ac="copy" data-e="${esc(o.e.id)}">Copia testo</button>`:''}<button type="button" class="btn" data-ed="eventi:${esc(o.e.id)}">Apri evento</button></div>${o.res>0.004&&!wa?'<p class="note" style="margin:8px 0 0">Per il promemoria su WhatsApp aggiungi il telefono del cliente.</p>':''}</div>`}).join('')
+   :`<div class="card"><div class="empty">${f==='aperti'?'Nessun lavoro in sospeso: tutto incassato.':'Nessun lavoro da mostrare.'}</div></div>`)+
+  (TL.length>L.length?`<div class="card"><p class="note" style="margin:0">Mostrati i 60 piu recenti su ${TL.length}. Per i lavori aperti usa il filtro «Da incassare».</p></div>`:'')};
+document.addEventListener('change',e=>{if(e.target.id==='facc'){filt.acc=e.target.value;render()}});
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-ac]');if(!t)return;
+  const o=accRighe().find(x=>x.e.id===t.dataset.e);if(!o)return;
+  if(t.dataset.ac==='add'){const pr=o.pg>0.004;edit('movimenti',null,{tipo:'Entrata',data:today,evento:o.e.id,cat:pr?'Saldo':'Acconto',
+    importo:r2(pr?o.res:Math.min(o.res,o.tot*((+D.imp.acconto||30)/100))),desc:o.e.titolo,metodo:'Bonifico'})}
+  if(t.dataset.ac==='copy'){try{await navigator.clipboard.writeText(accMsg(o));toast('Testo copiato')}catch(x){toast('Copia non consentita qui')}}});
+
 /* ---------- accesso ---------- */
 async function boot(){
   const au=$('auth'),fm=$('authf'),er=$('autherr');
