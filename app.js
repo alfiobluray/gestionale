@@ -175,7 +175,7 @@ eventi(){const q=filt.q.toLowerCase();const L=D.eventi.filter(e=>(e.titolo+e.loc
   return head('Eventi e servizi',L.length+' di '+D.eventi.length+' servizi · incassato '+eur(L.reduce((a,e)=>a+pagato(e.id),0)),`<button class="btn p" data-new="eventi">+ Nuovo evento</button>`)+`<div class="tools"><input id="q" placeholder="Cerca…" value="${esc(filt.q)}"><select id="fper" aria-label="Periodo"><option value="">Tutti i periodi</option><option value="next"${filt.per==='next'?' selected':''}>Prossimi</option><option value="past"${filt.per==='past'?' selected':''}>Passati</option><option value="open"${filt.per==='open'?' selected':''}>Con saldo aperto</option></select><select id="fst" aria-label="Stato"><option value="">Tutti gli stati</option>${['Da confermare','Confermato','Completato','Consegnato','Annullato'].map(s=>`<option${filt.st===s?' selected':''}>${s}</option>`).join('')}</select></div><div class="card">${L.length?`<table class="stack"><thead><tr><th>Data</th><th>Evento</th><th>Cliente</th><th>Stato</th><th class="n">Prezzo</th><th class="n">Residuo</th></tr></thead><tbody>${L.map(e=>`<tr class="cl" data-ed="eventi:${e.id}"><td>${fd(e.data)}</td><td>${esc(e.titolo)}<br><span class="note">${esc(e.location)}</span></td><td>${nm('clienti',e.cliente)}</td><td>${tag(e.stato)}</td><td class="n">${eur(e.prezzo)}</td><td class="n">${eur((+e.prezzo||0)-pagato(e.id))}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nessun evento</div>'}</div>`},
 preventivi(){const L=[...D.preventivi].sort((a,b)=>(b.data||'').localeCompare(a.data||''));
   return head('Preventivi','Componi con i pacchetti del catalogo; da uno accettato crei l’evento.',`<button class="btn p" data-new="preventivi">+ Nuovo preventivo</button>`)+`<div class="card">${L.length?`<table class="stack"><thead><tr><th>Data</th><th>Cliente</th><th>Voci</th><th>Stato</th><th class="n">Totale</th><th></th></tr></thead><tbody>${L.map(q=>`<tr class="cl" data-ed="preventivi:${q.id}"><td>${fd(q.data)}</td><td>${nm('clienti',q.cliente)}</td><td>${q.righe.map(r=>esc(r.d)).join(', ')}</td><td>${tag(q.stato)}</td><td class="n"><b>${eur(totQ(q))}</b></td><td class="n"><button type="button" class="btn qx" data-qdel="${esc(q.id)}">Elimina</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nessun preventivo</div>'}</div>`+
-  (L.length?`<div class="card"><h3>Invia il preventivo</h3><select id="qtx" class="btn">${L.map(q=>`<option value="${esc(q.id)}">${nm('clienti',q.cliente)} · ${eur(totQ(q))}</option>`).join('')}</select> <button class="btn p" id="pdf">Scarica PDF</button> <a class="btn" id="wa" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">WhatsApp</a> <a class="btn" id="ml" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">Email</a> <button class="btn" id="cpq">Copia testo</button><p class="note" id="snote"></p><pre id="qpre" style="white-space:pre-wrap;font:14px/1.55 Inter;margin-top:12px"></pre></div>`:'')},
+  (L.length?`<div class="card"><h3>Invia il preventivo</h3><select id="qtx" class="btn">${L.map(q=>`<option value="${esc(q.id)}">${nm('clienti',q.cliente)} · ${eur(totQ(q))}</option>`).join('')}</select> <button class="btn" id="pdf">Scarica PDF</button> <button class="btn p" id="shq">Invia con PDF</button> <a class="btn" id="wa" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">WhatsApp</a> <a class="btn" id="ml" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">Email</a> <button class="btn" id="cpq">Copia testo</button><p class="note" id="snote"></p><pre id="qpre" style="white-space:pre-wrap;font:14px/1.55 Inter;margin-top:12px"></pre></div>`:'')},
 todo(){const L=[...D.todo].sort((a,b)=>a.fatto-b.fatto||(a.data||'9').localeCompare(b.data||'9'));
   return head('To-do',D.todo.filter(t=>!t.fatto).length+' attività aperte.',`<button class="btn p" data-new="todo">+ Attività</button>`)+`<div class="card">${L.length?L.map(t=>`<div style="display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ln)"><input type="checkbox" data-tg="${esc(t.id)}" ${t.fatto?'checked':''} style="width:22px;height:22px" aria-label="Fatto"><span data-ed="todo:${t.id}" style="flex:1;cursor:pointer;${t.fatto?'text-decoration:line-through;color:var(--mu)':''}">${esc(t.testo)}</span><span class="${t.data&&t.data<today&&!t.fatto?'neg':'note'}">${fd(t.data)}</span></div>`).join(''):'<div class="empty">Niente da fare</div>'}</div>`},
 clienti(){const q=filt.q.toLowerCase();const L=D.clienti.filter(c=>(c.nome+c.tel+c.email).toLowerCase().includes(q)).sort((a,b)=>a.nome.localeCompare(b.nome));
@@ -219,15 +219,14 @@ function chart(){const s=$('ch');if(!s)return;const data=monthly();
     s.innerHTML=g};
   const ro=new ResizeObserver(draw);ro.observe(s);draw()}
 function qtext(){const sel=$('qtx'),pre=$('qpre');if(!sel||!pre)return;const q=D.preventivi.find(x=>x.id===sel.value);if(!q){pre.textContent='';return}
-  const c=D.clienti.find(x=>x.id===q.cliente)||{},i=D.imp,tot=totQ(q);
-  pre.textContent=`Ciao ${c.nome||''},\nti invio il preventivo di ${i.nome||'Trinacria Fotografia'}:\n\n${q.righe.map(r=>`• ${r.d}${r.q>1?' x'+r.q:''}: ${eur(r.q*r.p)}`).join('\n')}${+q.sconto?`\nSconto: −${eur(calcQ(q).sc)}`:''}\n\nTotale: ${eur(tot)}\n${q.scadenza?`Valido fino al ${fd(q.scadenza)}.\n`:''}Per confermare la data è richiesto un acconto del ${+i.acconto||30}% (${eur(tot*(+i.acconto||30)/100)})${i.iban?`, IBAN ${i.iban}`:''}.\n\n${i.nome||''}${i.tel?'\n'+i.tel:''}`}
+  pre.textContent=qMsg(q)}
 
 const phoneWA=t=>{let n=String(t||'').replace(/[^\d+]/g,'');if(n.startsWith('+'))n=n.slice(1);else if(n.startsWith('00'))n=n.slice(2);else if(n.length>=9&&n.length<=10&&n.startsWith('3'))n='39'+n;return n.replace(/\D/g,'')};
 function links(){const sel=$('qtx');if(!sel)return;const q=D.preventivi.find(x=>x.id===sel.value);if(!q)return;const c=D.clienti.find(x=>x.id===q.cliente)||{};
-  const txt=$('qpre').textContent+'\n\n(In allegato trovi il preventivo in PDF.)';
+  const txt=$('qpre').textContent;
   $('wa').href='https://wa.me/'+phoneWA(c.tel)+'?text='+encodeURIComponent(txt);
   $('ml').href='mailto:'+(c.email||'')+'?subject='+encodeURIComponent('Preventivo '+(D.imp.nome||''))+'&body='+encodeURIComponent(txt);
-  $('snote').textContent='Scarica prima il PDF: WhatsApp e email si aprono con il messaggio pronto, poi allega il file. '+(c.tel?'':'Manca il telefono del cliente. ')+(c.email?'Email del cliente: '+c.email:'Manca l’email del cliente.')}
+  $('snote').textContent=(puoCondividere()?'«Invia con PDF» apre la condivisione del telefono: scegli WhatsApp e il contatto, e il PDF parte come allegato. I pulsanti WhatsApp ed Email mandano solo il testo. ':'Su questo dispositivo il PDF non si può allegare da solo: scaricalo e allegalo a mano. ')+(c.tel?'':'Manca il telefono del cliente. ')+(c.email?'Email del cliente: '+c.email:'Manca l’email del cliente.')}
 async function logoData(){if(!logoOk())return null;try{return await new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');const k=Math.min(1,400/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res({d:c.toDataURL('image/png'),w:c.width,h:c.height})};im.onerror=rej;im.src=D.imp.logo})}catch(x){return null}}
 async function makePDFold(q){
   const J=window.jspdf;if(!J){toast('Generatore PDF non caricato, riprova tra poco');return null}
@@ -346,10 +345,19 @@ const pvItem=p=>{const r=PV.righe.find(x=>x.k===p.id);return `<div class='lcard$
 function pvListino(){if(!D.catalogo.length)return `<div class='empty'>Il listino è vuoto. Caricalo dalla pagina Catalogo.</div>`;const g={};D.catalogo.forEach(p=>{(g[p.cat||'Altro']=g[p.cat||'Altro']||[]).push(p)});const have=new Set(D.catalogo.map(p=>p.id)),pre=PRESETS.filter(([,ks])=>ks.every(k=>have.has(k)));
   return (pre.length?`<p class='note' style='margin:0 0 8px'>Combinazioni rapide</p><div class='seg'>${pre.map(([l,ks])=>`<button data-pv='preset' data-ks='${ks.join(',')}'>${esc(l)}</button>`).join('')}</div>`:'')+Object.entries(g).map(([c,L])=>`<h4 class='gh'>${esc(c)}</h4><div class='lst'>${L.map(pvItem).join('')}</div>`).join('')}
 function pvRows(){return PV.righe.length?PV.righe.map((r,i)=>`<div class='prow'><div class='pm'><input data-pr='d' data-i='${i}' value='${esc(r.d)}' placeholder='Descrizione' aria-label='Servizio'><button class='btn' data-pv='del' data-i='${i}' aria-label='Rimuovi'>×</button></div><div class='pn'><label>Qtà<input type='number' min='0' step='1' data-pr='q' data-i='${i}' value='${esc(r.q)}'></label><label>Prezzo €<input type='number' min='0' step='0.01' data-pr='p' data-i='${i}' value='${esc(r.p)}'></label><span class='pt' data-rt='${i}'>${eur((+r.q||0)*(+r.p||0))}</span></div></div>`).join(''):`<div class='empty'>Scegli i servizi dal listino</div>`}
-function pvMsg(){const c=calcQ(PV),cl=D.clienti.find(x=>x.id===PV.cliente)||{},i=D.imp,first=cl.tipo==='Privato'?String(cl.nome||'').split(' ')[0]:cl.nome;
-  const ev=[PV.tipoEv,PV.dataEv?'del '+fd(PV.dataEv):'',PV.luogo?'presso '+PV.luogo:''].filter(Boolean).join(' ');
-  return ['Ciao '+(first||'')+',','ti invio il preventivo di '+(i.nome||'Trinacria Fotografia')+(ev?' per il tuo evento ('+ev+')':'')+':','',...PV.righe.map(r=>'• '+r.d+(r.q>1?' x'+r.q:'')+': '+eur(r.q*r.p)),...(c.sc?['Sconto: −'+eur(c.sc)]:[]),'','Totale: '+eur(c.tot),...(PV.scadenza?['Valido fino al '+fd(PV.scadenza)+'.']:[]),'Per confermare la data è richiesto un acconto del '+(+(PV.acconto??i.acconto)||0)+'% ('+eur(c.acc)+').','Trovi tutti i dettagli nel PDF allegato.','',i.nome||'',i.tel||''].join(NL)}
-function pvLinks(){const wa=$('wa'),ml=$('ml');if(!wa)return;const cl=D.clienti.find(x=>x.id===PV.cliente)||{},t=pvMsg();wa.href='https://wa.me/'+phoneWA(cl.tel)+'?text='+encodeURIComponent(t);ml.href='mailto:'+(cl.email||'')+'?subject='+encodeURIComponent('Preventivo '+(D.imp.nome||''))+'&body='+encodeURIComponent(t);const n=$('pvnote');if(n)n.textContent='Scarica il PDF, poi apri WhatsApp o Email: il messaggio è pronto e il PDF lo allegli tu. '+(cl.tel?'':'Manca il telefono del cliente. ')+(cl.email?'':'Manca l’email del cliente.')}
+function qMsg(q){const c=calcQ(q),cl=D.clienti.find(x=>x.id===q.cliente)||{},i=D.imp,first=cl.tipo==='Privato'?String(cl.nome||'').split(' ')[0]:cl.nome;
+  const ev=[q.tipoEv,q.dataEv?'del '+fd(q.dataEv):'',q.luogo?'presso '+q.luogo:''].filter(Boolean).join(' ');
+  return ['Ciao '+B(first||'')+',','ti invio il preventivo di *'+B(i.nome||'Trinacria Fotografia')+'*'+(ev?' per il tuo evento ('+B(ev)+')':'')+':','',
+    '\u{1F4CB} Servizi:',
+    ...q.righe.filter(r=>r.d).map(r=>'\u2022 '+B(r.d)+(r.q>1?' x'+r.q:'')+': *'+eur(r.q*r.p)+'*'),
+    ...(c.sc?['\u{1F381} Sconto: *- '+eur(c.sc)+'*']:[]),
+    '','\u{1F4B6} Totale: *'+eur(c.tot)+'*',
+    '\u{1F4B0} Acconto '+(+(q.acconto??i.acconto)||0)+'%: *'+eur(c.acc)+'* per confermare la data',
+    ...(q.scadenza?['\u23F3 Valido fino al *'+fd(q.scadenza)+'*']:[]),
+    ...(i.iban?['\u{1F3E6} IBAN: '+String(i.iban).replace(/\s+/g,'').replace(/(.{4})/g,'$1 ').trim()]:[]),
+    '','\u{1F4CE} Trovi tutti i dettagli nel PDF allegato.','',i.nome||'',i.tel||''].join(NL)}
+function pvMsg(){return qMsg(PV)}
+function pvLinks(){const wa=$('wa'),ml=$('ml');if(!wa)return;const cl=D.clienti.find(x=>x.id===PV.cliente)||{},t=pvMsg();wa.href='https://wa.me/'+phoneWA(cl.tel)+'?text='+encodeURIComponent(t);ml.href='mailto:'+(cl.email||'')+'?subject='+encodeURIComponent('Preventivo '+(D.imp.nome||''))+'&body='+encodeURIComponent(t);const n=$('pvnote');if(n)n.textContent=(puoCondividere()?'«Invia con PDF» apre la condivisione del telefono: scegli WhatsApp e il contatto, e il PDF parte come allegato. Con i pulsanti WhatsApp o Email parte solo il testo. ':'Su questo dispositivo il PDF non si può allegare da solo: scaricalo e allegalo a mano. ')+(cl.tel?'':'Manca il telefono del cliente. ')+(cl.email?'':'Manca l’email del cliente.')}
 function pvTotals(){const el=$('pvt');if(!el)return;const c=calcQ(PV),warn=[];
   PV.righe.forEach(r=>{const it=D.catalogo.find(x=>x.id===r.k);if(it&&it.inc)it.inc.forEach(k=>{const o=PV.righe.find(x=>x.k===k);if(o)warn.push(esc(it.nome)+' include già '+esc(o.d)+': valuta di toglierlo.')})});
   const op=D.catalogo.find(p=>p.id==='lst_operatore');if(op&&(+PV.invitati||0)>90&&!PV.righe.some(r=>r.k==='lst_operatore'))warn.push(`Oltre 90 invitati serve un operatore extra. <button class='btn' data-pv='addop'>Aggiungi (${eur(op.prezzo)})</button>`);
@@ -365,7 +373,7 @@ V.preventivo=function(){if(!PV)return V.preventivi();const q=PV;if(!PV.pag)PV.pa
   <div class='form2' style='margin-top:14px'><label>Sconto<span style='display:flex;gap:6px'><input type='number' min='0' step='0.01' data-pf='sconto' value='${esc(q.sconto||'')}' style='flex:1'><select data-pf='scontoTipo'><option value='eur'${q.scontoTipo==='eur'?' selected':''}>€</option><option value='pct'${q.scontoTipo==='pct'?' selected':''}>%</option></select></span></label><label>IVA<select data-pf='iva'><option value='0'${!+q.iva?' selected':''}>Non applicata</option><option value='22'${+q.iva===22?' selected':''}>22%</option></select></label><label>Acconto (%)<input type='number' min='0' max='100' data-pf='acconto' value='${esc(q.acconto)}'></label><label>Stato<select data-pf='stato'>${['Bozza','Inviato','Accettato','Rifiutato'].map(s=>`<option${q.stato===s?' selected':''}>${s}</option>`).join('')}</select></label></div>
   <label class='fl'>Note per il cliente<textarea data-pf='note' rows='3' placeholder='Richieste particolari, condizioni aggiuntive…'>${esc(q.note)}</textarea></label>
   <div id='pvt' style='margin-top:12px'></div>
-  <div class='pva'><button class='btn p' data-pv='save'>Salva preventivo</button><button class='btn' data-pv='pdf'>Scarica PDF</button><a class='btn' id='wa' target='_blank' rel='noopener'>WhatsApp</a><a class='btn' id='ml' target='_blank' rel='noopener'>Email</a><button class='btn' data-pv='copy'>Copia testo</button><button class='btn' data-pv='event'>Accetta e crea evento</button>${q.isNew?'':`<button class='btn qx' data-qdel='${esc(q.id)}'>Elimina preventivo</button>`}</div><p class='note' id='pvnote'></p></div></div></div>`};
+  <div class='pva'><button class='btn p' data-pv='save'>Salva preventivo</button><button class='btn' data-pv='pdf'>Scarica PDF</button><button class='btn p' data-pv='share'>Invia con PDF</button><a class='btn' id='wa' target='_blank' rel='noopener'>WhatsApp</a><a class='btn' id='ml' target='_blank' rel='noopener'>Email</a><button class='btn' data-pv='copy'>Copia testo</button><button class='btn' data-pv='event'>Accetta e crea evento</button>${q.isNew?'':`<button class='btn qx' data-qdel='${esc(q.id)}'>Elimina preventivo</button>`}</div><p class='note' id='pvnote'></p></div></div></div>`};
 const _vp=V.preventivi;V.preventivi=function(){return _vp().replace('</button></div>','</button></div>'+listinoBanner())};
 V.catalogo=function(){const g={};D.catalogo.forEach(p=>{(g[p.cat||'Altro']=g[p.cat||'Altro']||[]).push(p)});
   return head('Catalogo e listino','I servizi e i prezzi che alimentano i preventivi. Tocca un servizio per modificarlo.',`<button class='btn p' data-new='catalogo'>+ Servizio</button>`)+listinoBanner()+(Object.keys(g).length?Object.entries(g).map(([c,L])=>`<div class='card'><h3>${esc(c)}</h3><div class='lst'>${L.map(p=>`<div class='lcard' data-ed='catalogo:${esc(p.id)}'><div class='lh'><b>${esc(p.nome)}</b><span class='lp'>${eur(p.prezzo)}</span></div><p>${esc(p.desc)}</p></div>`).join('')}</div></div>`).join(''):`<div class='card empty'>Il catalogo è vuoto</div>`)};
@@ -374,6 +382,7 @@ async function pvSave(){if(!PV.cliente){toast('Scegli il cliente');return false}
   const o={...PV};delete o.isNew;o.righe=o.righe.filter(r=>r.d);if(!o.num)o.num=1+Math.max(0,...D.preventivi.map(p=>+p.num||0));PV.num=o.num;PV.isNew=false;o.sconto=+o.sconto||0;o.iva=+o.iva||0;o.acconto=+o.acconto||0;o.invitati=+o.invitati||0;
   await put('preventivi',o);toast('Preventivo salvato');return true}
 async function pvAct(t){const a=t.dataset.pv;if(!PV&&a!=='back')return;
+  if(a==='share'){if(PV.isNew&&!await pvSave())return;await sharePrev(PV,pvMsg());return}
   const addRow=p=>PV.righe.push({k:p.id,d:p.nome,n:p.desc||'',q:1,p:+p.prezzo||0});
   const refresh=()=>{$('pvl').innerHTML=pvListino();$('pvr').innerHTML=pvRows();pvTotals()};
   if(a==='back'){PV=null;location.hash='preventivi';render();return}
@@ -648,7 +657,14 @@ async function pushOrder(ev,m,persist){if(!m.tok){m.tok=rtok();persist=true}if(!
 let _pt;const schedPush=(ev,m)=>{clearTimeout(_pt);_pt=setTimeout(()=>pushOrder(ev,m,false),800)};
 const tmLink=(ev,m)=>'https://wa.me/'+phoneWA((D.staff.find(x=>x.id===m.s)||{}).tel)+'?text='+encodeURIComponent(m.msg||tmMsg(ev,m));
 function tmMsg(ev,m){if(!m.tok)m.tok=rtok();const s=D.staff.find(x=>x.id===m.s)||{},n=nice(String(s.nome||'').split(' ')[0]);
-  return ['Ciao '+n+',','ordine di servizio: '+ev.titolo,'','Data: '+ordDate(ev),...(ordTime(ev)?['Orario: '+ordTime(ev)]:[]),...(ev.location?['Luogo: '+ev.location]:[]),'Mansione: '+m.task,'','Apri l’ordine completo, aggiungilo al calendario e conferma qui:',ordUrl(m),'',D.imp.nome||''].join(NL)}
+  return ['Ciao '+n+',','ordine di servizio: *'+B(ev.titolo)+'*','',
+    '🗓️ Data: *'+B(ordDate(ev))+'*',
+    ...(ordTime(ev)?['⏰ Orario: *'+B(ordTime(ev))+'*']:[]),
+    ...(ev.location?['📍 Luogo: *'+B(ev.location)+'*']:[]),
+    'Mansione: '+B(m.task),
+    ...(m.note?['','📝 Istruzioni: '+B(m.note)]:[]),
+    '','📋 Apri l’ordine completo, aggiungilo al calendario e conferma qui:',ordUrl(m),
+    '',D.imp.nome||''].join(NL)}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-tw]');if(!t||!cur||cur.c!=='eventi'||!cur.id)return;const ev=D.eventi.find(x=>x.id===cur.id),m=ev&&(ev.team||[]).find(x=>x.s===t.dataset.tw);if(m)pushOrder(ev,m,true)},true);
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!cur||cur.c!=='eventi'||!cur.id)return;const sid=t.dataset.tn!==undefined?t.dataset.tn:t.dataset.tsv;if(sid===undefined)return;const ev=D.eventi.find(x=>x.id===cur.id),m=ev&&(ev.team||[]).find(x=>x.s===sid);if(m&&m.tok)schedPush(ev,m)});
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!cur||cur.c!=='eventi'||!cur.id)return;if(t.dataset.tk===undefined&&t.dataset.tsv===undefined&&t.dataset.tn===undefined)return;const ev=D.eventi.find(x=>x.id===cur.id),m=ev&&(ev.team||[]).find(x=>x.s===(t.dataset.tk||t.dataset.tsv||t.dataset.tn));if(m&&m.tok)setTimeout(()=>schedPush(ev,m),300)});
@@ -771,6 +787,7 @@ document.head.insertAdjacentHTML('beforeend','<style>'+`
 .late{color:var(--ne);font-weight:600}
 `+'</style>');
 
+const B=x=>String(x??'').replace(/\*/g,'∗');
 const dmy=x=>x?pd(x).toLocaleDateString('it-IT'):'';
 const accDi=eid=>D.movimenti.filter(m=>m.evento===eid&&m.tipo==='Entrata').sort((a,b)=>(a.data||'').localeCompare(b.data||''));
 const r2=n=>Math.round((+n||0)*100)/100;
@@ -780,15 +797,15 @@ function accSel(){const f=filt.acc||'aperti';let L=accRighe();
   else if(f==='saldati')L=L.filter(o=>o.res<=0.004);
   return L.sort((a,b)=>f==='saldati'?(b.e.data||'').localeCompare(a.e.data||''):(a.e.data||'').localeCompare(b.e.data||''))}
 function accMsg(o){const c=D.clienti.find(x=>x.id===o.e.cliente)||{},n=nice(String(c.nome||'').split(' ')[0]),L=accDi(o.e.id);
-  return [n?'Ciao '+n+',':'Buongiorno,','ti scrivo per '+o.e.titolo+(o.e.data?' del '+dmy(o.e.data):'')+'.','',
-    'Totale concordato: '+eur(o.tot),
-    ...(L.length?L.map(m=>(m.cat==='Saldo'?'Saldo':'Acconto')+' del '+dmy(m.data)+': '+eur(m.importo)):['Nessun acconto ricevuto finora.']),
-    'Resta da saldare: '+eur(o.res),'',
-    ...(D.imp.iban?['Puoi usare questo IBAN:',String(D.imp.iban).replace(/\s+/g,'').replace(/(.{4})/g,'$1 ').trim(),'']:[]),
+  return [n?'Ciao '+n+',':'Buongiorno,','ti scrivo per *'+B(o.e.titolo)+'*'+(o.e.data?' del *'+dmy(o.e.data)+'*':'')+'.','',
+    '💶 Totale concordato: *'+eur(o.tot)+'*',
+    ...(L.length?L.map(m=>'✅ '+(m.cat==='Saldo'?'Saldo':'Acconto')+' del '+dmy(m.data)+': *'+eur(m.importo)+'*'):['ℹ️ Nessun acconto ricevuto finora.']),
+    '⏳ Resta da saldare: *'+eur(o.res)+'*','',
+    ...(D.imp.iban?['🏦 Puoi usare questo IBAN:',String(D.imp.iban).replace(/\s+/g,'').replace(/(.{4})/g,'$1 ').trim(),'']:[]),
     'Grazie!',D.imp.nome||''].join(NL)}
 function accRic(o,m){const c=D.clienti.find(x=>x.id===o.e.cliente)||{},n=nice(String(c.nome||'').split(' ')[0]);
-  return [n?'Ciao '+n+',':'Buongiorno,','ho registrato '+(m.cat==='Saldo'?'il saldo':'l’acconto')+' di '+eur(m.importo)+' del '+dmy(m.data)+' per '+o.e.titolo+'.',
-    o.res>0.004?'Resta da saldare: '+eur(o.res)+'.':'Il servizio risulta saldato per intero.','','Grazie!',D.imp.nome||''].join(NL)}
+  return [n?'Ciao '+n+',':'Buongiorno,','✅ ho registrato '+(m.cat==='Saldo'?'il saldo':'l’acconto')+' di *'+eur(m.importo)+'* del '+dmy(m.data)+' per *'+B(o.e.titolo)+'*.',
+    o.res>0.004?'⏳ Resta da saldare: *'+eur(o.res)+'*.':'🎉 Il servizio risulta saldato per intero.','','Grazie!',D.imp.nome||''].join(NL)}
 const accWa=(o,txt)=>{const c=D.clienti.find(x=>x.id===o.e.cliente)||{},t=phoneWA(c.tel);
   return t?'https://wa.me/'+t+'?text='+encodeURIComponent(txt):''};
 V.acconti=function(){
@@ -814,6 +831,33 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-ac]'
   if(t.dataset.ac==='add'){const pr=o.pg>0.004;edit('movimenti',null,{tipo:'Entrata',data:today,evento:o.e.id,cat:pr?'Saldo':'Acconto',
     importo:r2(pr?o.res:Math.min(o.res,o.tot*((+D.imp.acconto||30)/100))),desc:o.e.titolo,metodo:'Bonifico'})}
   if(t.dataset.ac==='copy'){try{await navigator.clipboard.writeText(accMsg(o));toast('Testo copiato')}catch(x){toast('Copia non consentita qui')}}});
+
+/* ---------- invio del preventivo con il PDF allegato ---------- */
+function pvNome(q){const nc=((D.clienti.find(x=>x.id===q.cliente)||{}).nome||'cliente').replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'cliente';
+  return 'Preventivo '+nc+' '+(q.data||today)+'.pdf'}
+function puoCondividere(){try{return !!(navigator.share&&navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'application/pdf'})],'p.pdf',{type:'application/pdf'})]}))}catch(x){return false}}
+let PVC={k:null,f:null};
+async function sharePrev(q,txt){
+  if(!q)return;
+  const k=JSON.stringify([q.id,q.cliente,q.data,q.scadenza,q.righe,q.sconto,q.scontoTipo,q.iva,q.acconto,q.note,q.pag]);
+  if(!puoCondividere()){
+    toast('Preparo il PDF…');const doc=await makePDF(q);if(!doc)return;
+    try{await dlsave(pvNome(q),doc.output('blob'));toast('Su questo dispositivo il PDF non si allega da solo: l’ho scaricato, allegalo tu')}
+    catch(x){toast('Salvataggio del PDF non consentito qui')}
+    return}
+  const vai=async f=>{try{await navigator.share({files:[f],title:pvNome(q).replace(/\.pdf$/,''),text:txt});return 1}
+    catch(e){if(e&&e.name==='AbortError')return 1;if(e&&e.name==='NotAllowedError')return 0;console.error(e);toast('Condivisione non riuscita');return 1}};
+  if(PVC.k===k&&PVC.f){if(await vai(PVC.f))return}
+  toast('Preparo il PDF…');
+  const doc=await makePDF(q);if(!doc)return;
+  const f=new File([doc.output('blob')],pvNome(q),{type:'application/pdf'});PVC={k,f};
+  if(!await vai(f))toast('PDF pronto: tocca di nuovo «Invia con PDF»');
+}
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('#shq');if(!t)return;
+  const sel=$('qtx');const q=sel&&D.preventivi.find(x=>x.id===sel.value);
+  if(!q){toast('Scegli prima un preventivo');return}
+  const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- accesso ---------- */
 async function boot(){
