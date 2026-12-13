@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f8fafc">
+<title>Le tue foto sono pronte</title>
+<link rel="icon" href="icona.jpg">
+<link rel="apple-touch-icon" href="icona.jpg">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Trinacria Fotografia">
+<meta property="og:title" content="Le tue foto sono pronte">
+<meta property="og:description" content="Apri la galleria online del tuo servizio fotografico.">
+<meta property="og:image" content="https://alfiobluray.github.io/gestionale/og-logo.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://alfiobluray.github.io/gestionale/og-logo.jpg">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ac:#1d4ed8;--ln:#e2e8f0;--mu:#64748b;--ink:#0f172a;--ne:#b91c1c}
+*{box-sizing:border-box}
+body{margin:0;background:#f8fafc;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+.w{max-width:560px;margin:0 auto;padding:28px 18px 60px}
+.lg{width:72px;height:72px;border-radius:20px;object-fit:cover;display:block;margin:0 auto 18px}
+.top{margin:0;color:var(--mu);text-align:center}
+h1{margin:6px 0 4px;font:800 30px/1.15 Archivo,Inter,sans-serif;text-align:center}
+.sub{margin:0 0 24px;color:var(--mu);text-align:center}
+.go{display:block;text-align:center;background:var(--ac);color:#fff;text-decoration:none;font:700 17px Inter,system-ui,sans-serif;padding:17px;border-radius:18px;margin:0 0 14px}
+.box{display:grid;gap:1px;background:var(--ln);border:1px solid var(--ln);border-radius:18px;overflow:hidden;margin-top:18px}
+.cell{padding:14px 18px;background:#fff;display:flex;gap:14px;align-items:baseline}
+.cell small{color:var(--mu);font-size:14px;min-width:92px}
+.cell b{font-size:18px;letter-spacing:.02em}
+h3{margin:26px 0 8px;font:700 17px Archivo,Inter,sans-serif}
+ul{margin:0;padding-left:20px;color:var(--mu)}li{margin:6px 0}
+.foot{margin-top:34px;text-align:center;color:var(--mu);font-size:13px}
+.foot a{color:var(--mu)}
+.err{margin:60px 0;text-align:center;color:var(--mu)}
+.late{color:var(--ne)}
+</style>
+</head>
+<body>
+<div class="w" id="app"><p class="err">Carico la galleria…</p></div>
+<script src="config.js"></script>
+<script>
+(()=>{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tok=new URLSearchParams(location.search).get('t')||'';
+const H={'apikey':SUPA_KEY,'Content-Type':'application/json'};
+const pd=s=>{const [y,m,d]=(s||'').split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const dmy=s=>s?pd(s).toLocaleDateString('it-IT'):'';
+const lunga=s=>s?pd(s).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}):'';
+const ok=u=>/^https?:\/\//i.test(String(u||''));
+function paint(o){
+  document.title=o.titolo?o.titolo+' · Le tue foto':'Le tue foto sono pronte';
+  const scaduta=o.scad&&o.scad<new Date().toISOString().slice(0,10);
+  document.getElementById('app').innerHTML=
+   `<img class="lg" src="icona.jpg" alt="">`+
+   `<p class="top">${esc(o.studio)}</p><h1>Le tue foto sono pronte</h1>`+
+   `<p class="sub">${esc(o.nome?o.nome+', ':'')}${esc(o.titolo)}${o.data?' · '+lunga(o.data):''}</p>`+
+   (ok(o.link)?`<a class="go" href="${esc(o.link)}" target="_blank" rel="noopener">Apri la galleria</a>`
+             :`<p class="err">Il link della galleria non è ancora disponibile. Scrivi allo studio.</p>`)+
+   ((o.cod||o.scad)?`<div class="box">${o.cod?`<div class="cell"><small>Codice</small><b>${esc(o.cod)}</b></div>`:''}${o.scad?`<div class="cell"><small>Online fino al</small><b class="${scaduta?'late':''}">${dmy(o.scad)}</b></div>`:''}</div>`:'')+
+   `<h3>Come fare</h3><ul><li>Tocca «Apri la galleria» per vedere tutte le foto.</li>${o.cod?'<li>Se ti chiede un codice, usa quello qui sopra.</li>':''}<li>Puoi scaricarle sul telefono o sul computer e condividerle con chi vuoi.</li>${o.scad?'<li>Scaricale entro la data indicata: dopo il link non sarà più attivo.</li>':'<li>Ti consigliamo di scaricarle e tenerne una copia tua.</li>'}</ul>`+
+   `<p class="foot">${esc(o.studio)}${o.tel?' · <a href="tel:'+esc(String(o.tel).replace(/\s/g,''))+'">'+esc(o.tel)+'</a>':''}${o.email?'<br>'+esc(o.email):''}</p>`;
+}
+(async()=>{
+  const app=document.getElementById('app');
+  if(!tok||tok.length<10){app.innerHTML='<p class="err">Link non valido.</p>';return}
+  try{
+    const r=await fetch(SUPA_URL+'/rest/v1/rpc/get_ordine',{method:'POST',headers:H,body:JSON.stringify({t:tok})});
+    if(!r.ok)throw new Error(r.status);
+    const t=await r.text(),j=t?JSON.parse(t):null;
+    if(!j||!j.dati){app.innerHTML='<p class="err">Galleria non trovata. Chiedi un nuovo link allo studio.</p>';return}
+    paint(j.dati);
+  }catch(x){app.innerHTML='<p class="err">Non riesco a caricare la pagina. Riprova tra poco.</p>'}
+})();
+})();
+</script>
+</body>
+</html>

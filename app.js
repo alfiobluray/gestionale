@@ -77,10 +77,10 @@ const isEmpty=()=>COLS.every(c=>!D[c].length);
 /* ---------- moduli ---------- */
 const opt=(c,f='nome')=>()=>[['','—'],...(c==='clienti'?[...D[c]].sort((a,b)=>String(a[f]).localeCompare(String(b[f]))):D[c]).map(x=>[x.id,x[f]])];
 const S={
- clienti:{t:'Cliente',f:[['nome','Nome e cognome / ragione sociale','text',1],['tipo','Tipo','sel',0,['Privato','Azienda']],['tel','Telefono','tel'],['email','Email','email'],['piva','P.IVA / C.F.','text'],['indirizzo','Indirizzo','text'],['note','Note','area']]},
+ clienti:{t:'Cliente',f:[['nome','Nome e cognome / ragione sociale','text',1],['tipo','Tipo','sel',0,['Privato','Azienda']],['tel','Telefono','tel'],['email','Email','email'],['piva','P.IVA / C.F.','text'],['indirizzo','Indirizzo','text'],['colore','Colore nel calendario','sel',0,()=>COLORI],['note','Note','area']]},
  catalogo:{t:'Pacchetto',f:[['nome','Nome pacchetto','text',1],['cat','Categoria','sel',0,['Pacchetti foto','Video','Extra e stampe','Matrimonio','Feste','Battesimo/Comunione','Aziende','Ritratti','Extra']],['prezzo','Prezzo (€)','num'],['durata','Durata','text'],['desc','Cosa include','area']]},
  staff:{t:'Collaboratore',f:[['nome','Nome','text',1],['ruolo','Ruolo','sel',0,['Admin','Fotografo','Videomaker','Assistente','Drone','Editor']],['tariffa','Compenso a evento (€)','num'],['tel','Telefono','tel'],['email','Email','email']]},
- eventi:{t:'Evento / servizio',f:[['titolo','Titolo','text',1],['cliente','Cliente','sel',0,opt('clienti')],['data','Data','date',1],['ora','Ora inizio','time'],['oraFine','Ora fine','time'],['location','Location','text'],['pacchetto','Pacchetto','sel',0,opt('catalogo')],['prezzo','Prezzo concordato (€)','num'],['staff','Staff','sel',0,opt('staff')],['stato','Stato','sel',0,['Da confermare','Confermato','Completato','Consegnato','Annullato']],['consegna','Data consegna lavoro','date'],['servizi','Servizi previsti (uno per riga)','area'],['note','Note','area']]},
+ eventi:{t:'Evento / servizio',f:[['titolo','Titolo','text',1],['cliente','Cliente','sel',0,opt('clienti')],['data','Data','date',1],['ora','Ora inizio','time'],['oraFine','Ora fine','time'],['location','Location','text'],['pacchetto','Pacchetto','sel',0,opt('catalogo')],['prezzo','Prezzo concordato (€)','num'],['staff','Staff','sel',0,opt('staff')],['stato','Stato','sel',0,['Da confermare','Confermato','Completato','Consegnato','Annullato']],['consegna','Data consegna lavoro','date'],['galleria','Link della galleria online','text'],['codGal','Codice di accesso alla galleria','text'],['scadGal','La galleria resta online fino al','date'],['servizi','Servizi previsti (uno per riga)','area'],['note','Note','area']]},
  movimenti:{t:'Movimento',f:[['tipo','Tipo','sel',0,['Entrata','Uscita']],['data','Data','date',1],['importo','Importo (€)','num',1],['cat','Categoria','sel',0,['Acconto','Saldo','Servizi','Fotografia','Pc -Sky','TRADING','Business','Stampa e album','Attrezzatura','Affitto studio','Collaboratori','Software','Carburante','Pubblicità','Tasse','Altro']],['metodo','Metodo','sel',0,['Bonifico','Contanti','Carta','PayPal','Satispay','Non indicato']],['evento','Collegato a evento','sel',0,opt('eventi','titolo')],['desc','Descrizione','area']]},
  todo:{t:'Attività',f:[['testo','Attività','text',1],['data','Scadenza','date']]},
  preventivi:{t:'Preventivo',f:[['cliente','Cliente','sel',1,opt('clienti')],['stato','Stato','sel',0,['Bozza','Inviato','Accettato','Rifiutato']],['data','Data','date'],['scadenza','Valido fino al','date'],['sconto','Sconto (€)','num'],['note','Note','area']]}
@@ -133,7 +133,7 @@ function chrome(){
   const mark=logoOk()?`<img src="${esc(D.imp.logo)}" alt="Logo">`:`<div class="lg"><svg width="26" height="26" viewBox="0 0 32 32"><circle cx="16" cy="16" r="10" fill="none" stroke="#fff" stroke-width="2.6"/><circle cx="16" cy="16" r="3.4" fill="#fff"/></svg></div>`;
   const b=`${mark}<div><b>${esc(D.imp.nome||'Il tuo studio')}</b><small>Gestionale</small></div>`;
   $('brand2').innerHTML=b;
-  $('nav').innerHTML=`<div class="brand">${b}</div>`+NAV.map(([h,L])=>`<h4>${h}</h4>`+L.map(([k,l])=>`<a href="#${k}"><svg viewBox="0 0 24 24"><path d="${IC[k]}"/></svg>${l}</a>`).join('')).join('')+'<div class="st" id="st"></div>';
+  $('nav').innerHTML=`<div class="brand">${b}</div>`+NAV.map(([h,L])=>`<h4>${h}</h4>`+L.map(([k,l])=>`<a href="#${k}"><svg viewBox="0 0 24 24"><path d="${IC[k]}"/></svg>${l}</a>`).join('')).join('')+'<div class="st" id="st"></div><div class="ver">versione '+VER+'</div>';
   setST(ST);
 }
 const head=(t,p,b)=>`<div class="top"><div><h1>${t}</h1><p>${p}</p></div>${b||''}</div>`;
@@ -141,7 +141,8 @@ const tag=s=>`<span class="tag ${{Confermato:'ok',Completato:'ok',Consegnato:'ok
 let calM=new Date();calM.setDate(1);let filt={q:'',cat:'',mese:today.slice(0,7)};
 
 function monthly(){const out=[];for(let i=11;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const k=iso(d).slice(0,7);const ms=D.movimenti.filter(m=>m.data.startsWith(k));
-  out.push({lab:d.toLocaleDateString('it-IT',{month:'short'}),e:ms.filter(m=>m.tipo==='Entrata').reduce((a,m)=>a+ +m.importo,0),u:ms.filter(m=>m.tipo==='Uscita').reduce((a,m)=>a+ +m.importo,0)})}return out}
+  const e=ms.filter(m=>m.tipo==='Entrata').reduce((a,m)=>a+ +m.importo,0),u=ms.filter(m=>m.tipo==='Uscita').reduce((a,m)=>a+ +m.importo,0);
+  out.push({lab:d.toLocaleDateString('it-IT',{month:'short'}),k,e,u,s:e-u})}return out}
 const sumM=(k,t)=>D.movimenti.filter(m=>m.data.startsWith(k)&&m.tipo===t).reduce((a,m)=>a+ +m.importo,0);
 
 const V={
@@ -161,16 +162,16 @@ dashboard(){
   return head('Cruscotto','Situazione di oggi, '+fd(today)+'.',`<button class="btn p" data-new="eventi">+ Nuovo evento</button>`)+
   (al.length?`<div class="alerts">${al.slice(0,6).map(([a,b,k])=>`<div class="al" data-ed="${k}"><b>${a}</b>${b}</div>`).join('')}</div>`:'')+
   `<div class="kpis"><div class="kpi hero"><span>Saldo cassa</span><b>${eur(saldo)}</b></div><div class="kpi"><span>Entrate del mese</span><b class="pos">${eur(en)}</b>${dl(en,sumM(pmKey(),'Entrata'))}</div><div class="kpi"><span>Uscite del mese</span><b class="neg">${eur(us)}</b></div><div class="kpi"><span>Da incassare</span><b>${eur(daInc)}</b></div></div>
-  <div class="g2"><div class="card"><h3>Entrate e uscite, ultimi 12 mesi</h3><div class="legend"><span><i style="background:var(--ok)"></i>Entrate</span><span><i style="background:var(--ne)"></i>Uscite</span><span><i style="background:var(--ink)"></i>Utile</span></div><div class="fig"><svg id="ch"></svg></div></div>
+  <div class="g2"><div class="card"><div class="chh"><h3>Ultimi 12 mesi</h3><select id="dashv" class="btn">${DASHV.map(([v,n])=>`<option value="${v}"${getDashV()===v?' selected':''}>${n}</option>`).join('')}</select></div><div class="legend" id="chleg"></div><div class="fig"><svg id="ch"></svg></div><div class="msal">${monthly().map(d=>`<div><span>${d.lab}</span><b class="${d.s<0?'neg':d.s>0?'pos':''}">${eur(d.s)}</b></div>`).join('')}</div></div>
   <div class="card"><h3>Prossimi servizi</h3>${prox.length?`<table><tbody>${prox.map(e=>`<tr class="cl" data-ed="eventi:${e.id}"><td style="white-space:nowrap">${fd(e.data)}</td><td>${esc(e.titolo)}<br><span class="note">${esc(e.location)}</span></td><td>${tag(e.stato)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nessun servizio in arrivo</div>'}</div></div>
   <div class="card"><h3>Incassi ${today.slice(0,4)} per categoria</h3>${catBars(today.slice(0,4))}</div>
   <div class="card"><h3>Saldi da incassare</h3>${aperti.length?`<table class="stack"><thead><tr><th>Evento</th><th>Data</th><th class="n">Totale</th><th class="n">Pagato</th><th class="n">Residuo</th></tr></thead><tbody>${aperti.map(({e,r})=>`<tr class="cl" data-ed="eventi:${e.id}"><td>${esc(e.titolo)}</td><td>${fd(e.data)}</td><td class="n">${eur(e.prezzo)}</td><td class="n">${eur(pagato(e.id))}</td><td class="n neg"><b>${eur(r)}</b></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Tutto incassato</div>'}</div>`+(hasDemo()?`<p class="note">Stai vedendo dati di esempio. <a href="#impostazioni">Rimuovili dalle Impostazioni</a>.</p>`:'')},
 calendario(){
   const y=calM.getFullYear(),m=calM.getMonth();const st=new Date(y,m,1);st.setDate(1-((st.getDay()+6)%7));let cells='';
   for(let i=0;i<42;i++){const d=new Date(st);d.setDate(st.getDate()+i);const k=iso(d);const evs=D.eventi.filter(e=>e.data===k).sort((a,b)=>(a.ora||'').localeCompare(b.ora||''));
-    cells+=`<div class="day${d.getMonth()!==m?' out':''}${k===today?' today':''}" data-day="${k}"><b>${d.getDate()}</b>${evs.slice(0,4).map(e=>`<span class="ev${e.stato==='Annullato'?' x':['Confermato','Completato','Consegnato'].includes(e.stato)?' c':''}" data-ed="eventi:${e.id}">${esc(e.ora||'')} ${esc(e.titolo)}</span>`).join('')}${evs.length>4?`<span class="note" style="font-size:11px">+${evs.length-4} altri</span>`:''}</div>`}
+    cells+=`<div class="day${d.getMonth()!==m?' out':''}${k===today?' today':''}" data-day="${k}"><b>${d.getDate()}</b>${evs.slice(0,4).map(e=>`<span class="ev${e.stato==='Annullato'?' x':e.stato==='Da confermare'?' w':' c'}" style="--evc:${cliCol(e)}" data-ed="eventi:${e.id}"><em>${esc(e.ora||'')}</em>${esc(e.titolo)}</span>`).join('')}${evs.length>4?`<span class="pium">+${evs.length-4}</span>`:''}</div>`}
   return head(calM.toLocaleDateString('it-IT',{month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase()),(()=>{const k=iso(calM).slice(0,7),L=D.eventi.filter(e=>e.data.startsWith(k));return L.length+' eventi · '+eur(L.reduce((a,e)=>a+(+e.prezzo||0),0))+' · tocca un giorno per aggiungerne uno'})(),`<div class="tools" style="margin:0"><button class="btn" data-cal="-1" aria-label="Mese precedente">‹</button><button class="btn" data-cal="0">Oggi</button><button class="btn" data-cal="1" aria-label="Mese successivo">›</button></div>`)+
-  `<div class="cal">${['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(x=>`<div class="h">${x}</div>`).join('')}${cells}</div><p class="note">Verde: confermato o concluso · giallo: da confermare · grigio: annullato.</p>`},
+  `<div class="cal">${['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(x=>`<div class="h">${x}</div>`).join('')}${cells}</div>${mesAgenda(y,m)}<p class="note">Il colore è quello del cliente, che scegli nella sua scheda. Bordo tratteggiato: da confermare. Barrato: annullato.</p>`},
 eventi(){const q=filt.q.toLowerCase();const L=D.eventi.filter(e=>(e.titolo+e.location).toLowerCase().includes(q)).filter(e=>filt.per==='next'?e.data>=today:filt.per==='past'?e.data<today:filt.per==='open'?(+e.prezzo||0)-pagato(e.id)>0:true).filter(e=>!filt.st||e.stato===filt.st).sort((a,b)=>b.data.localeCompare(a.data));
   return head('Eventi e servizi',L.length+' di '+D.eventi.length+' servizi · incassato '+eur(L.reduce((a,e)=>a+pagato(e.id),0)),`<button class="btn p" data-new="eventi">+ Nuovo evento</button>`)+`<div class="tools"><input id="q" placeholder="Cerca…" value="${esc(filt.q)}"><select id="fper" aria-label="Periodo"><option value="">Tutti i periodi</option><option value="next"${filt.per==='next'?' selected':''}>Prossimi</option><option value="past"${filt.per==='past'?' selected':''}>Passati</option><option value="open"${filt.per==='open'?' selected':''}>Con saldo aperto</option></select><select id="fst" aria-label="Stato"><option value="">Tutti gli stati</option>${['Da confermare','Confermato','Completato','Consegnato','Annullato'].map(s=>`<option${filt.st===s?' selected':''}>${s}</option>`).join('')}</select></div><div class="card">${L.length?`<table class="stack"><thead><tr><th>Data</th><th>Evento</th><th>Cliente</th><th>Stato</th><th class="n">Prezzo</th><th class="n">Residuo</th></tr></thead><tbody>${L.map(e=>`<tr class="cl" data-ed="eventi:${e.id}"><td>${fd(e.data)}</td><td>${esc(e.titolo)}<br><span class="note">${esc(e.location)}</span></td><td>${nm('clienti',e.cliente)}</td><td>${tag(e.stato)}</td><td class="n">${eur(e.prezzo)}</td><td class="n">${eur((+e.prezzo||0)-pagato(e.id))}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nessun evento</div>'}</div>`},
 preventivi(){const L=[...D.preventivi].sort((a,b)=>(b.data||'').localeCompare(a.data||''));
@@ -208,14 +209,35 @@ impostazioni(){const i=D.imp;
   <div class="card"><h3>Dati</h3>${hasDemo()?'<button class="btn" data-rmdemo>Rimuovi dati di esempio</button> ':''}${isEmpty()?'<button class="btn" data-demo>Carica dati di esempio</button> ':''}<button class="btn" id="wipe">Svuota tutto</button> <span id="wc"></span></div>`}
 };
 
-function chart(){const s=$('ch');if(!s)return;const data=monthly();
-  const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;const sm=W<520,pl=sm?8:52,pb=24,pt=10,iw=W-pl-8,ih=H-pb-pt;
-    const mx=Math.max(1,...data.map(d=>Math.max(d.e,d.u)));const bw=iw/data.length,y=v=>pt+ih-v/mx*ih;
-    let g='<defs><linearGradient id="gk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#35c07f"/><stop offset="1" stop-color="#35c07f" stop-opacity=".55"/></linearGradient><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#ff6b6b" stop-opacity=".55"/></linearGradient></defs>';
-    if(!sm)for(let i=0;i<=4;i++){const v=mx*i/4;g+=`<line x1="${pl}" x2="${W-8}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".1"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${Math.round(v/1000)}k</text>`}
-    data.forEach((d,i)=>{const x=pl+i*bw,w=Math.max(3,bw*.3);g+=`<rect x="${x+bw*.17}" y="${y(d.e)}" width="${w}" height="${ih+pt-y(d.e)}" rx="3" fill="url(#gk)"><title>${d.lab}: entrate ${eur(d.e)}</title></rect><rect x="${x+bw*.17+w+2}" y="${y(d.u)}" width="${w}" height="${ih+pt-y(d.u)}" rx="3" fill="url(#gr)"><title>${d.lab}: uscite ${eur(d.u)}</title></rect>`;
-      if(!sm||i%2===0)g+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">${d.lab}</text>`});
-    g+=`<polyline points="${data.map((d,i)=>`${pl+i*bw+bw/2},${y(Math.max(0,d.e-d.u))}`).join(' ')}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`;
+function chart(){const s=$('ch');if(!s)return;const v=getDashV(),data=monthly();
+  const lg=$('chleg');if(lg)lg.innerHTML=(LEG[v]||[]).map(([c,n])=>`<span><i style="background:${c}"></i>${n}</span>`).join('');
+  const kf=n=>{const a=Math.abs(n);return (n<0?'-':'')+(a>=1000?Math.round(a/1000)+'k':Math.round(a))};
+  const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;const sm=W<520,pl=sm?32:56,pr=8,pb=22,pt=12,iw=W-pl-pr,ih=H-pb-pt;
+    let cum=0;const A=data.map(d=>({...d,c:(cum+=d.s),p:sumM(annoPrima(d.k),'Entrata')}));
+    let vals=[];
+    if(v==='barre'||v==='linee')vals=A.flatMap(d=>[d.e,d.u]);
+    else if(v==='saldo')vals=A.map(d=>d.s);
+    else if(v==='cum')vals=A.map(d=>d.c);
+    else vals=A.flatMap(d=>[d.e,d.p]);
+    let mx=Math.max(1,...vals),mn=Math.min(0,...vals);if(mx===mn)mx=mn+1;
+    const y=n=>pt+ih-(n-mn)/(mx-mn)*ih,bw=iw/A.length,z=y(0);
+    let g='<defs><linearGradient id="gk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#35c07f"/><stop offset="1" stop-color="#35c07f" stop-opacity=".5"/></linearGradient><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#ff6b6b" stop-opacity=".5"/></linearGradient><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".35"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>';
+    for(let i=0;i<=4;i++){const n=mn+(mx-mn)*i/4;g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(n)}" y2="${y(n)}" stroke="currentColor" opacity=".09"/><text x="${pl-5}" y="${y(n)+4}" text-anchor="end" font-size="10" fill="currentColor" opacity=".55">${kf(n)}</text>`}
+    if(mn<0)g+=`<line x1="${pl}" x2="${W-pr}" y1="${z}" y2="${z}" stroke="currentColor" opacity=".35"/>`;
+    const lbl=(d,i)=>{if(!sm||i%2===0)g+=`<text x="${pl+i*bw+bw/2}" y="${H-6}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">${d.lab}</text>`};
+    const line=(key,col,wd)=>`<polyline points="${A.map((d,i)=>`${pl+i*bw+bw/2},${y(d[key])}`).join(' ')}" fill="none" stroke="${col}" stroke-width="${wd||2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if(v==='barre'){A.forEach((d,i)=>{const x=pl+i*bw,w=Math.max(3,bw*.3);
+      g+=`<rect x="${x+bw*.16}" y="${y(d.e)}" width="${w}" height="${Math.max(1,z-y(d.e))}" rx="3" fill="url(#gk)"><title>${d.lab}: entrate ${eur(d.e)}</title></rect><rect x="${x+bw*.16+w+2}" y="${y(d.u)}" width="${w}" height="${Math.max(1,z-y(d.u))}" rx="3" fill="url(#gr)"><title>${d.lab}: uscite ${eur(d.u)}</title></rect>`;lbl(d,i)});
+      g+=line('s','currentColor',2)}
+    else if(v==='saldo'){A.forEach((d,i)=>{const x=pl+i*bw+bw*.22,w=Math.max(4,bw*.56),yy=Math.min(z,y(d.s)),h=Math.max(2,Math.abs(z-y(d.s)));
+      g+=`<rect x="${x}" y="${yy}" width="${w}" height="${h}" rx="4" fill="${d.s<0?'url(#gr)':'url(#gk)'}"><title>${d.lab}: saldo ${eur(d.s)}</title></rect>`;
+      if(!sm)g+=`<text x="${x+w/2}" y="${d.s<0?yy+h+11:yy-4}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".75">${kf(d.s)}</text>`;lbl(d,i)})}
+    else if(v==='cum'){g+=`<path d="M${pl+bw/2},${z} ${A.map((d,i)=>`L${pl+i*bw+bw/2},${y(d.c)}`).join(' ')} L${pl+(A.length-1)*bw+bw/2},${z} Z" fill="url(#ga)"/>`+line('c','currentColor',2.4);
+      A.forEach((d,i)=>{g+=`<circle cx="${pl+i*bw+bw/2}" cy="${y(d.c)}" r="3" fill="var(--ac)"><title>${d.lab}: ${eur(d.c)}</title></circle>`;lbl(d,i)})}
+    else if(v==='linee'){g+=line('e','#35c07f',2.4)+line('u','#ff6b6b',2.4);
+      A.forEach((d,i)=>{g+=`<circle cx="${pl+i*bw+bw/2}" cy="${y(d.e)}" r="2.6" fill="#35c07f"><title>${d.lab}: entrate ${eur(d.e)}</title></circle><circle cx="${pl+i*bw+bw/2}" cy="${y(d.u)}" r="2.6" fill="#ff6b6b"><title>${d.lab}: uscite ${eur(d.u)}</title></circle>`;lbl(d,i)})}
+    else{A.forEach((d,i)=>{const x=pl+i*bw,w=Math.max(3,bw*.3);
+      g+=`<rect x="${x+bw*.16}" y="${y(d.p)}" width="${w}" height="${Math.max(1,z-y(d.p))}" rx="3" fill="currentColor" opacity=".25"><title>${d.lab} anno prima: ${eur(d.p)}</title></rect><rect x="${x+bw*.16+w+2}" y="${y(d.e)}" width="${w}" height="${Math.max(1,z-y(d.e))}" rx="3" fill="var(--ac)"><title>${d.lab}: ${eur(d.e)}</title></rect>`;lbl(d,i)})}
     s.innerHTML=g};
   const ro=new ResizeObserver(draw);ro.observe(s);draw()}
 function qtext(){const sel=$('qtx'),pre=$('qpre');if(!sel||!pre)return;const q=D.preventivi.find(x=>x.id===sel.value);if(!q){pre.textContent='';return}
@@ -643,7 +665,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
 const fm=$('fabm');$('fab').addEventListener('click',e=>{e.stopPropagation();fm.hidden=!fm.hidden});document.addEventListener('click',()=>{fm.hidden=true});
 {const g=getTema();applyTema(g[0],g[1])}
-render();boot();
+
 
 
 /* ---------- ordine con link pubblico ---------- */
@@ -669,7 +691,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-tw]');if(!
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!cur||cur.c!=='eventi'||!cur.id)return;const sid=t.dataset.tn!==undefined?t.dataset.tn:t.dataset.tsv;if(sid===undefined)return;const ev=D.eventi.find(x=>x.id===cur.id),m=ev&&(ev.team||[]).find(x=>x.s===sid);if(m&&m.tok)schedPush(ev,m)});
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!cur||cur.c!=='eventi'||!cur.id)return;if(t.dataset.tk===undefined&&t.dataset.tsv===undefined&&t.dataset.tn===undefined)return;const ev=D.eventi.find(x=>x.id===cur.id),m=ev&&(ev.team||[]).find(x=>x.s===(t.dataset.tk||t.dataset.tsv||t.dataset.tn));if(m&&m.tok)setTimeout(()=>schedPush(ev,m),300)});
 let _polling=false;
-async function pollStati(){if(!DB||_polling)return;_polling=true;try{const list=[];for(const ev of D.eventi)for(const m of (ev.team||[]))if(m.tok&&ev.data>=add(-2))list.push([ev,m]);if(!list.length)return;
+async function pollStati(){if(!DB||_polling)return;_polling=true;try{
+  const gl=D.eventi.filter(e=>e.tokGal&&e.galSt!=='Letto');
+  if(gl.length){try{const r=await SB.rpc('get_stati',{ts:gl.map(e=>e.tokGal)});
+    if(r&&r.data)for(const x of r.data){const ev=gl.find(e=>e.tokGal===x.token);if(ev&&x.stato!=='Inviato'&&ev.galSt!==x.stato){ev.galSt=x.stato;await put('eventi',ev);toast('Galleria aperta: '+ev.titolo)}}}catch(x){console.error(x)}}
+  const list=[];for(const ev of D.eventi)for(const m of (ev.team||[]))if(m.tok&&ev.data>=add(-2))list.push([ev,m]);if(!list.length)return;
   const {data,error}=await SB.rpc('get_stati',{ts:list.map(x=>x[1].tok)});if(error||!data)return;let ch=0;
   for(const r of data){const pr=list.find(x=>x[1].tok===r.token);if(!pr)continue;const [ev,m]=pr;if(r.stato===m.srv)continue;m.srv=r.stato;let ns=m.stato;
     if(r.stato==='Presente'||r.stato==='Non disponibile')ns=r.stato;else if(r.stato==='Letto'&&(m.stato==='Da inviare'||m.stato==='Inviato'))ns='Ha letto';
@@ -748,7 +774,7 @@ function applySfondo(){
   if(s.tipo==='logo'&&temaChiaro())d.style.filter='invert(1)';
   el.appendChild(d);
 }
-const sfCard=()=>{const s=sf();return `<div class="card"><h3>Sfondo dell’app</h3><p class='note'>Dietro le schede. Con uno sfondo attivo le schede diventano leggermente trasparenti.</p>
+const sfCard=()=>{const s=sf();return novCard()+`<div class="card"><h3>Sfondo dell’app</h3><p class='note'>Dietro le schede. Con uno sfondo attivo le schede diventano leggermente trasparenti.</p>
 <div class='sfg'>${SFT.map(([id,n,d])=>`<button type='button' class='tm${s.tipo===id?' on':''}' data-sf='${id}' aria-pressed='${s.tipo===id}'><strong>${n}</strong><small>${d}</small></button>`).join('')}</div>
 ${s.tipo==='img'?`<label class='fl'>Pagina del catalogo<select id='sfpg'><option value=''>Indirizzo personalizzato</option>${PGN.map(n=>`<option value='cat-pag${n}.jpg'${s.src==='cat-pag'+n+'.jpg'?' selected':''}>${n}. ${PGT[n-1]}</option>`).join('')}</select></label>
 <label class='fl'>Indirizzo dell’immagine<input id='sfsrc' value='${esc(s.src)}' placeholder='Es. sfondo.jpg oppure https://…'></label>`:''}
@@ -859,10 +885,145 @@ document.addEventListener('click',async e=>{
   if(!q){toast('Scegli prima un preventivo');return}
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
+/* ---------- versione e novita ---------- */
+const VER='2.0.0';
+const NOVITA=[
+ ['2.0.0','13 dicembre 2026',[
+  'Calendario: sul telefono si legge il titolo di ogni evento e ogni cliente ha il suo colore.',
+  'Cruscotto: cinque modi di vedere il grafico dei mesi, con il saldo di ogni mese sotto.',
+  'Nuova sezione Consegna: link della galleria per ogni evento, pagina di consegna e invio al cliente.',
+  'Questa scheda, con il numero di versione e le novita di ogni aggiornamento.']],
+ ['1.4.0','13 dicembre 2026',[
+  'Preventivi: «Invia con PDF» allega davvero il PDF su WhatsApp dal telefono.',
+  'Messaggi di ordini, preventivi e acconti con grassetto e icone.']],
+ ['1.3.0','13 dicembre 2026',[
+  'Nuova sezione Acconti: residuo per ogni evento, promemoria e ricevute su WhatsApp.']],
+ ['1.2.0','13 dicembre 2026',[
+  'Sei temi nuovi e sfondo dell’app con logo, immagine o video.',
+  'I preventivi si eliminano dalla lista e dalla loro pagina.']],
+ ['1.1.0','13 dicembre 2026',[
+  'Gestionale su sito tuo, con archivio Supabase e accesso con email.',
+  'Ordine di lavoro con link: lettura e risposta del collaboratore tracciate da sole.',
+  'Notifica su Telegram quando un collaboratore risponde.']],
+ ['1.0.0','10 dicembre 2026',[
+  'Prima versione: calendario, eventi, clienti, preventivi in PDF, catalogo, staff, cassa e report.']]];
+const novCard=()=>`<div class="card"><h3>Novita · versione ${VER}</h3>`+NOVITA.map(([v,d,L],i)=>i
+  ?`<details class="nov"><summary>Versione ${v} · ${d}</summary><ul>${L.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`
+  :`<p class="note" style="margin:0">Aggiornata il ${d}</p><ul>${L.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`).join('')+`</div>`;
+
+/* ---------- colori dei clienti ---------- */
+const COLORI=[['','Automatico'],['#2563eb','Blu'],['#0891b2','Turchese'],['#059669','Verde'],['#65a30d','Lime'],['#d97706','Ambra'],['#ea580c','Arancio'],['#dc2626','Rosso'],['#db2777','Fucsia'],['#c026d3','Magenta'],['#7c3aed','Viola'],['#4f46e5','Indaco'],['#64748b','Grigio']];
+const PAL=COLORI.slice(1).map(x=>x[0]);
+function cliCol(e){const c=D.clienti.find(x=>x.id===(e&&e.cliente));if(!c)return '#64748b';if(c.colore)return c.colore;
+  let h=0;const id=String(c.id);for(let i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))>>>0;return PAL[h%PAL.length]}
+
+/* ---------- viste del grafico ---------- */
+const DASHV=[['barre','Entrate e uscite'],['saldo','Saldo del mese'],['cum','Saldo cumulato'],['linee','Andamento a linee'],['conf','Confronto con l’anno prima']];
+const LEG={barre:[['#35c07f','Entrate'],['#ff6b6b','Uscite'],['currentColor','Saldo']],saldo:[['#35c07f','Mesi in attivo'],['#ff6b6b','Mesi in passivo']],cum:[['var(--ac)','Saldo cumulato']],linee:[['#35c07f','Entrate'],['#ff6b6b','Uscite']],conf:[['var(--ac)','Entrate di quest’anno'],['currentColor','Stesso mese l’anno prima']]};
+const getDashV=()=>{try{return localStorage.getItem('tf_dashv')||'barre'}catch(x){return 'barre'}};
+const annoPrima=k=>{const [y,m]=k.split('-');return (+y-1)+'-'+m};
+document.addEventListener('change',e=>{if(e.target.id==='dashv'){try{localStorage.setItem('tf_dashv',e.target.value)}catch(x){}render()}});
+
+document.head.insertAdjacentHTML('beforeend','<style>'+`
+.ver{font-size:11px;color:var(--mu);padding:0 18px 16px}
+.nov summary{cursor:pointer;min-height:36px;display:flex;align-items:center;color:var(--mu);font-size:14px}
+.nov ul,.card>ul{margin:6px 0 10px;padding-left:20px}.card>ul li,.nov li{margin:4px 0}
+.chh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.chh h3{margin:0}
+.msal{display:grid;grid-template-columns:repeat(auto-fit,minmax(66px,1fr));gap:6px;margin-top:14px}
+.msal div{text-align:center;background:var(--pn2);border-radius:10px;padding:7px 4px}
+.msal span{display:block;font-size:11px;color:var(--mu);text-transform:capitalize}
+.msal b{font-size:12px}
+.cal .ev,.cal .ev.c,.cal .ev.x,.cal .ev.w{background:color-mix(in srgb,var(--evc,var(--ac)) 18%,transparent);border-left:3px solid var(--evc,var(--ac));color:var(--ink)}
+.cal .ev em{font-style:normal;opacity:.7;margin-right:4px}
+.cal .ev.x{opacity:.55;text-decoration:line-through}
+.cal .ev.w{border-left-style:dotted}
+.cal .pium{display:block;font-size:11px;color:var(--mu);margin-top:3px}
+@media(max-width:600px){
+ .cal{gap:4px}
+ .cal .day{min-height:94px;padding:4px}
+ .cal .day b{font-size:11px}
+ .cal .ev{font-size:9.5px;line-height:1.35;padding:1px 3px;margin-top:2px;border-left-width:2px;border-radius:4px;height:auto}
+ .cal .ev em{display:none}
+ .cal .pium{font-size:9px;margin-top:2px}
+ .msal{grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:5px}
+ .msal b{font-size:11px}
+ .card.mag{display:block}
+}
+.mag{display:none}
+.mag .magd{margin:14px 0 4px;font-size:12px;color:var(--mu);text-transform:capitalize}
+.mag .magr{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--ln);cursor:pointer}
+.mag .magr i{width:10px;height:10px;border-radius:50%;flex:none}
+.mag .magr b{display:block;font-size:14px;line-height:1.3}
+.mag .magr span{display:block;font-size:12px;color:var(--mu)}
+.mag .magr em{font-style:normal;font-size:11px;color:var(--ne);margin-left:auto}
+`+'</style>');
+
+function mesAgenda(y,m){const k=iso(new Date(y,m,1)).slice(0,7);
+  const L=D.eventi.filter(e=>(e.data||'').startsWith(k)).sort((a,b)=>(a.data+(a.ora||'')).localeCompare(b.data+(b.ora||'')));
+  if(!L.length)return '';
+  let last='';
+  return `<div class="card mag"><h3>Tutti gli eventi del mese</h3>`+L.map(e=>{const d=e.data!==last?(last=e.data,`<p class="magd">${fd(e.data)}</p>`):'';
+    return d+`<div class="magr" data-ed="eventi:${e.id}"><i style="background:${cliCol(e)}"></i><div><b>${esc(e.titolo)}</b><span>${[e.ora&&(e.ora+(e.oraFine?'-'+e.oraFine:'')),nm('clienti',e.cliente),e.location].filter(Boolean).map(esc).join(' \u00b7 ')}</span></div>${e.stato==='Annullato'?'<em>annullato</em>':''}</div>`}).join('')+`</div>`}
+
+/* ---------- consegna digitale ---------- */
+IC.consegna='M4 5h16v12H4zM4 9h16M9 13h6M12 19v2M8 21h8';
+(NAV.find(g=>g[0]==='Lavori')||[0,[]])[1].push(['consegna','Consegna']);
+const GAL_BASE=(typeof ORDER_URL!=='undefined'&&ORDER_URL)?ORDER_URL.replace(/ordine\.html.*$/,'consegna.html'):(location.origin+location.pathname.replace(/[^/]*$/,'')+'consegna.html');
+const galUrl=e=>GAL_BASE+'?t='+e.tokGal;
+const galPronta=e=>!!String(e.galleria||'').trim();
+function galData(e){const c=D.clienti.find(x=>x.id===e.cliente)||{};
+  return {tipo:'consegna',studio:D.imp.nome||'',tel:D.imp.tel||'',email:D.imp.email||'',titolo:e.titolo,nome:nice(String(c.nome||'').split(' ')[0]),
+    data:e.data||'',link:String(e.galleria||'').trim(),cod:String(e.codGal||'').trim(),scad:e.scadGal||''}}
+async function pushGal(e){if(!galPronta(e)){toast('Prima aggiungi il link della galleria nella scheda dell’evento');return false}
+  if(!e.tokGal)e.tokGal=rtok();
+  await put('eventi',e);
+  if(!DB)return true;
+  try{const {error}=await SB.rpc('crea_ordine',{t:e.tokGal,d:galData(e)});if(error)throw error;return true}
+  catch(x){console.error(x);toast('Pagina di consegna non aggiornata online');return true}}
+function galMsg(e){const c=D.clienti.find(x=>x.id===e.cliente)||{},n=nice(String(c.nome||'').split(' ')[0]);
+  return [n?'Ciao '+B(n)+',':'Buongiorno,','\U0001F4F8 le foto di *'+B(e.titolo)+'* sono pronte!','',
+    '\U0001F5BC️ Apri la tua galleria qui:',e.tokGal?galUrl(e):String(e.galleria||''),'',
+    ...(e.codGal?['\U0001F511 Codice di accesso: *'+B(e.codGal)+'*']:[]),
+    ...(e.scadGal?['⏳ Resta online fino al *'+dmy(e.scadGal)+'*']:[]),
+    '','Buona visione!',D.imp.nome||''].join(NL)}
+function galSel(){const f=filt.cons||'da';
+  let L=D.eventi.filter(e=>e.stato!=='Annullato'&&(e.data||'')<=add(1));
+  if(f==='da')L=L.filter(e=>e.stato!=='Consegnato');
+  else if(f==='fatte')L=L.filter(e=>e.stato==='Consegnato');
+  return L.sort((a,b)=>(b.data||'').localeCompare(a.data||''))}
+V.consegna=function(){
+  const f=filt.cons||'da',TL=galSel(),L=TL.slice(0,60),conL=D.clienti;
+  const sel=`<select id="fcons" class="btn">${[['da','Da consegnare'],['fatte','Gia consegnate'],['tutte','Tutte']].map(([v,n])=>`<option value="${v}"${f===v?' selected':''}>${n}</option>`).join('')}</select>`;
+  return head('Consegna digitale','Il link della galleria di ogni lavoro, con una pagina tua da mandare al cliente.',sel)+
+  `<div class="card"><p class="note" style="margin:0">Carica le foto dove preferisci (Google Drive, Google Foto, WeTransfer, Pixieset…), copia il link di condivisione e incollalo nella scheda dell’evento, alla voce «Link della galleria online». Qui crei la pagina di consegna con il tuo nome e la mandi al cliente: quando la apre lo vedi.</p></div>`+
+  (L.length?L.map(e=>{const cl=D.clienti.find(x=>x.id===e.cliente)||{},ok=galPronta(e),wa=phoneWA(cl.tel);
+    return `<div class="card"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1;min-width:200px"><h3>${esc(e.titolo)}</h3><p class="note" style="margin:4px 0 0">${cl.nome?esc(cl.nome)+' · ':''}${fd(e.data)} ${tag(e.stato)}${e.galSt==='Letto'||e.galSt==='Presente'?'<span class="tag ok">Aperta dal cliente</span>':''}</p></div></div>
+    ${ok?`<div class="accr"><span class="dt">Galleria</span><a href="${esc(e.galleria)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(e.galleria)}</a></div>
+      ${e.codGal?`<div class="accr"><span class="dt">Codice</span><b>${esc(e.codGal)}</b></div>`:''}
+      ${e.scadGal?`<div class="accr"><span class="dt">Online fino al</span><b class="${e.scadGal<today?'late':''}">${fd(e.scadGal)}</b></div>`:''}
+      ${e.consegna?`<div class="accr"><span class="dt">Consegnata il</span><b>${fd(e.consegna)}</b></div>`:''}
+      <div class="acca"><button type="button" class="btn p" data-gal="wa" data-e="${esc(e.id)}">${wa?'Invia la galleria':'Prepara il messaggio'}</button><button type="button" class="btn" data-gal="open" data-e="${esc(e.id)}">Vedi la pagina</button><button type="button" class="btn" data-gal="copy" data-e="${esc(e.id)}">Copia testo</button>${e.stato!=='Consegnato'?`<button type="button" class="btn" data-gal="done" data-e="${esc(e.id)}">Segna come consegnato</button>`:''}<button type="button" class="btn" data-ed="eventi:${esc(e.id)}">Apri evento</button></div>
+      ${wa?'':'<p class="note" style="margin:8px 0 0">Manca il telefono del cliente: il testo lo copi e lo incolli dove vuoi.</p>'}`
+     :`<p class="note" style="margin:10px 0 0">Nessun link della galleria.</p><div class="acca"><button type="button" class="btn p" data-ed="eventi:${esc(e.id)}">Aggiungi il link</button></div>`}
+    </div>`}).join('')
+   :`<div class="card"><div class="empty">${f==='da'?'Niente da consegnare.':'Nessun lavoro da mostrare.'}</div></div>`)+
+  (TL.length>L.length?`<div class="card"><p class="note" style="margin:0">Mostrati i 60 piu recenti su ${TL.length}.</p></div>`:'')};
+document.addEventListener('change',e=>{if(e.target.id==='fcons'){filt.cons=e.target.value;render()}});
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-gal]');if(!t)return;
+  const ev=D.eventi.find(x=>x.id===t.dataset.e);if(!ev)return;const a=t.dataset.gal;
+  if(a==='done'){ev.stato='Consegnato';if(!ev.consegna)ev.consegna=today;await put('eventi',ev);toast('Segnato come consegnato');render();return}
+  if(a==='copy'){if(!await pushGal(ev))return;try{await navigator.clipboard.writeText(galMsg(ev));toast('Testo copiato')}catch(x){toast('Copia non consentita qui')}render();return}
+  if(a==='open'){if(!await pushGal(ev))return;window.open(galUrl(ev),'_blank','noopener');render();return}
+  if(a==='wa'){if(!await pushGal(ev))return;const cl=D.clienti.find(x=>x.id===ev.cliente)||{},n=phoneWA(cl.tel);
+    const u='https://wa.me/'+n+'?text='+encodeURIComponent(galMsg(ev));
+    const an=document.createElement('a');an.href=u;an.target='_blank';an.rel='noopener';document.body.appendChild(an);an.click();an.remove();render()}});
+
 /* ---------- accesso ---------- */
 async function boot(){
   const au=$('auth'),fm=$('authf'),er=$('autherr');
-  const go=async()=>{au.hidden=true;const ok=await load();const g=getTema();applyTema(g[0],g[1]);applySfondo();if(ok){await seedAdmin();pollStati();setInterval(pollStati,45000)}};
+  const go=async()=>{au.hidden=true;const ok=await load();const g=getTema();applyTema(g[0],g[1]);applySfondo();if(ok){await seedAdmin();pollStati();setInterval(pollStati,45000)}
+    try{if(localStorage.getItem('tf_ver')!==VER){localStorage.setItem('tf_ver',VER);setTimeout(()=>toast('Aggiornato alla versione '+VER+': le novita sono nelle impostazioni'),900)}}catch(x){}};
   const {data:{session}}=await SB.auth.getSession();
   if(session){await go();return}
   au.hidden=false;
@@ -871,4 +1032,7 @@ async function boot(){
     if(error){er.textContent='Email o password non corrette';return}
     $('apw').value='';await go()})
 }
+
+render();boot();
+
 }
