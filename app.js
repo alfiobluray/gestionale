@@ -47,7 +47,7 @@ async function load(){
 }
 async function dlsave(name,data){const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}
 
-const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),2200)};
+const toast=t=>{const el=$('toast');if(!el)return;el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),2200)};
 const nm=(c,id,f='nome')=>esc((D[c].find(x=>x.id===id)||{})[f]||'');
 const pagato=eid=>D.movimenti.filter(m=>m.evento===eid&&m.tipo==='Entrata').reduce((a,m)=>a+ +m.importo,0);
 const totQ=q=>calcQ(q).tot;
@@ -148,7 +148,9 @@ const sumM=(k,t)=>D.movimenti.filter(m=>m.data.startsWith(k)&&m.tipo===t).reduce
 const V={
 dashboard(){
   if(isEmpty())return `<div class="card welcome"><h2>Benvenuto nel tuo gestionale</h2><p>Qui tieni calendario, clienti, preventivi e cassa dello studio. Parti caricando dei dati di esempio per vedere come funziona, oppure inserisci subito il tuo primo cliente.</p><button class="btn p" data-demo>Carica dati di esempio</button> <button class="btn" data-new="clienti">+ Primo cliente</button> <button class="btn" onclick="location.hash='impostazioni'">Imposta logo e dati</button></div>`;
-  const mm=today.slice(0,7),en=sumM(mm,'Entrata'),us=sumM(mm,'Uscita');
+  const mm=today.slice(0,7),en=sumM(mm,'Entrata'),us=sumM(mm,'Uscita'),yy=today.slice(0,4);
+  const lordo=D.movimenti.filter(m=>m.tipo==='Entrata'&&String(m.data||'').startsWith(yy)).reduce((a,m)=>a+(+m.importo||0),0);
+  const speseY=D.movimenti.filter(m=>m.tipo==='Uscita'&&String(m.data||'').startsWith(yy)).reduce((a,m)=>a+(+m.importo||0),0);
   const saldo=D.movimenti.reduce((a,m)=>a+(m.tipo==='Entrata'?1:-1)*m.importo,0);
   const aperti=D.eventi.filter(e=>e.stato!=='Annullato').map(e=>({e,r:(+e.prezzo||0)-pagato(e.id)})).filter(x=>x.r>0).sort((a,b)=>a.e.data.localeCompare(b.e.data));
   const daInc=aperti.reduce((a,x)=>a+x.r,0);
@@ -159,9 +161,9 @@ dashboard(){
   D.preventivi.filter(q=>q.stato==='Inviato'&&q.scadenza&&q.scadenza<=add(7)).forEach(q=>al.push(['Preventivo in scadenza',`${nm('clienti',q.cliente)} · ${eur(totQ(q))}`,'preventivi:'+q.id]));
   D.todo.filter(t=>!t.fatto&&t.data&&t.data<=today).forEach(t=>al.push(['Attività scaduta',esc(t.testo),'todo:'+t.id]));
   D.eventi.filter(e=>e.data>=today&&e.stato!=='Annullato').forEach(e=>(e.team||[]).forEach(m=>{const s=D.staff.find(x=>x.id===m.s)||{};if(m.stato==='Non disponibile')al.push(['Staff non disponibile',esc(s.nome)+' · '+esc(e.titolo)+' ('+fd(e.data)+')','eventi:'+e.id]);else if(m.stato==='Inviato'&&e.data<=add(3))al.push(['In attesa di risposta',esc(s.nome)+' · '+esc(e.titolo)+' ('+fd(e.data)+')','eventi:'+e.id])}));
-  return head('Cruscotto','Situazione di oggi, '+fd(today)+'.',`<button class="btn p" data-new="eventi">+ Nuovo evento</button>`)+
+  return head('Cruscotto','Situazione di oggi, '+fd(today)+'.',`<button class="btn" id="occhio" aria-label="${occhio()?'Mostra':'Nascondi'} gli importi" title="${occhio()?'Mostra':'Nascondi'} gli importi">${SVGEYE(!occhio())}</button> <button class="btn p" data-new="eventi">+ Nuovo evento</button>`)+
   (al.length?`<div class="alerts">${al.slice(0,6).map(([a,b,k])=>`<div class="al" data-ed="${k}"><b>${a}</b>${b}</div>`).join('')}</div>`:'')+
-  `<div class="kpis"><div class="kpi hero"><span>Saldo cassa</span><b>${eur(saldo)}</b></div><div class="kpi"><span>Entrate del mese</span><b class="pos">${eur(en)}</b>${dl(en,sumM(pmKey(),'Entrata'))}</div><div class="kpi"><span>Uscite del mese</span><b class="neg">${eur(us)}</b></div><div class="kpi"><span>Da incassare</span><b>${eur(daInc)}</b></div></div>
+  `<div class="kpis"><div class="kpi hero"><span>Saldo cassa netto</span><b>${eur(saldo)}</b><small>entrate meno uscite, dall’inizio</small></div><div class="kpi"><span>Fatturato lordo ${esc(yy)}</span><b class="pos">${eur(lordo)}</b><small>spese dell’anno <i class="eu">${eur(speseY)}</i></small></div><div class="kpi"><span>Entrate del mese</span><b class="pos">${eur(en)}</b>${dl(en,sumM(pmKey(),'Entrata'))}</div><div class="kpi"><span>Uscite del mese</span><b class="neg">${eur(us)}</b></div><div class="kpi"><span>Da incassare</span><b>${eur(daInc)}</b></div></div>
   <div class="g2"><div class="card"><div class="chh"><h3>Ultimi 12 mesi</h3><select id="dashv" class="btn">${DASHV.map(([v,n])=>`<option value="${v}"${getDashV()===v?' selected':''}>${n}</option>`).join('')}</select></div><div class="legend" id="chleg"></div><div class="fig"><svg id="ch"></svg></div><div class="msal">${monthly().map(d=>`<div><span>${d.lab}</span><b class="${d.s<0?'neg':d.s>0?'pos':''}">${eur(d.s)}</b></div>`).join('')}</div></div>
   <div class="card"><h3>Prossimi servizi</h3>${prox.length?`<table><tbody>${prox.map(e=>`<tr class="cl" data-ed="eventi:${e.id}"><td style="white-space:nowrap">${fd(e.data)}</td><td>${esc(e.titolo)}<br><span class="note">${esc(e.location)}</span></td><td>${tag(e.stato)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nessun servizio in arrivo</div>'}</div></div>
   <div class="card"><h3>Incassi ${today.slice(0,4)} per categoria</h3>${catBars(today.slice(0,4))}</div>
@@ -248,6 +250,7 @@ function links(){const sel=$('qtx');if(!sel)return;const q=D.preventivi.find(x=>
   const txt=$('qpre').textContent;
   $('wa').href=waUrl(phoneWA(c.tel),txt);
   $('ml').href='mailto:'+(c.email||'')+'?subject='+encodeURIComponent('Preventivo '+(D.imp.nome||''))+'&body='+encodeURIComponent(txt);
+  if(!$('snote'))return;
   $('snote').textContent=(puoCondividere()?'«Invia con PDF» apre la condivisione del telefono: scegli WhatsApp e il contatto, e il PDF parte come allegato. I pulsanti WhatsApp ed Email mandano solo il testo. ':'Su questo dispositivo il PDF non si può allegare da solo: scaricalo e allegalo a mano. ')+(c.tel?'':'Manca il telefono del cliente. ')+(c.email?'Email del cliente: '+c.email:'Manca l’email del cliente.')}
 async function logoData(){if(!logoOk())return null;try{return await new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');const k=Math.min(1,400/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res({d:c.toDataURL('image/png'),w:c.width,h:c.height})};im.onerror=rej;im.src=D.imp.logo})}catch(x){return null}}
 async function makePDFold(q){
@@ -774,7 +777,7 @@ function applySfondo(){
   if(s.tipo==='logo'&&temaChiaro())d.style.filter='invert(1)';
   el.appendChild(d);
 }
-const sfCard=()=>{const s=sf();return novCard()+pdfCard()+icoCard()+`<div class="card"><h3>Sfondo dell’app</h3><p class='note'>Dietro le schede. Con uno sfondo attivo le schede diventano leggermente trasparenti.</p>
+const sfCard=()=>{const s=sf();return novCard()+updCard()+pdfCard()+icoCard()+`<div class="card"><h3>Sfondo dell’app</h3><p class='note'>Dietro le schede. Con uno sfondo attivo le schede diventano leggermente trasparenti.</p>
 <div class='sfg'>${SFT.map(([id,n,d])=>`<button type='button' class='tm${s.tipo===id?' on':''}' data-sf='${id}' aria-pressed='${s.tipo===id}'><strong>${n}</strong><small>${d}</small></button>`).join('')}</div>
 ${s.tipo==='img'?`<label class='fl'>Pagina del catalogo<select id='sfpg'><option value=''>Indirizzo personalizzato</option>${PGN.map(n=>`<option value='cat-pag${n}.jpg'${s.src==='cat-pag'+n+'.jpg'?' selected':''}>${n}. ${PGT[n-1]}</option>`).join('')}</select></label>
 <label class='fl'>Indirizzo dell’immagine<input id='sfsrc' value='${esc(s.src)}' placeholder='Es. sfondo.jpg oppure https://…'></label>`:''}
@@ -838,7 +841,7 @@ V.acconti=function(){
   const f=filt.acc||'aperti',TL=accSel(),L=TL.slice(0,60),ap=accRighe().filter(o=>o.res>0.004&&o.e.stato!=='Annullato');
   const tres=r2(ap.reduce((a,o)=>a+o.res,0)),tpag=r2(ap.reduce((a,o)=>a+o.pg,0)),lat=ap.filter(o=>o.e.data&&o.e.data<today).length;
   const sel=`<select id="facc" class="btn">${[['aperti','Da incassare'],['saldati','Gia saldati'],['tutti','Tutti i lavori']].map(([v,n])=>`<option value="${v}"${f===v?' selected':''}>${n}</option>`).join('')}</select>`;
-  return head('Acconti e saldi','Ogni lavoro con il totale, gli acconti ricevuti e quanto resta da incassare.',sel)+
+  return head('Acconti e saldi','Ogni lavoro con il totale, gli acconti ricevuti e quanto resta da incassare.',`<button class="btn" id="occhio" aria-label="${occhio()?'Mostra':'Nascondi'} gli importi" title="${occhio()?'Mostra':'Nascondi'} gli importi">${SVGEYE(!occhio())}</button> `+sel)+
   `<div class="kpis"><div class="kpi hero"><span>Da incassare</span><b>${eur(tres)}</b></div><div class="kpi"><span>Acconti gia ricevuti</span><b>${eur(tpag)}</b></div><div class="kpi"><span>Lavori in sospeso</span><b>${ap.length}</b></div><div class="kpi"><span>Data gia passata</span><b${lat?' class="late"':''}>${lat}</b></div></div>`+
   (L.length?L.map(o=>{
     const cl=D.clienti.find(x=>x.id===o.e.cliente)||{},L2=accDi(o.e.id),pc=o.tot?Math.min(100,Math.round(o.pg/o.tot*100)):0;
@@ -886,8 +889,13 @@ document.addEventListener('click',async e=>{
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- versione e novita ---------- */
-const VER='2.1.2';
+const VER='2.3.0';
 const NOVITA=[
+ ['2.3.0','14 dicembre 2026',[
+  'Nuova scheda Aggiornamento nelle impostazioni: carichi i file dell’aggiornamento da qui e vanno su GitHub da soli, con controllo di validita e ritorno alla versione precedente.']],
+ ['2.2.0','14 dicembre 2026',[
+  'Cruscotto: saldo cassa netto e fatturato lordo dell’anno, con le spese sotto.',
+  'Pulsante a forma di occhio per nascondere tutti gli importi, come nelle app della banca.']],
  ['2.1.2','14 dicembre 2026',[
   'La tua firma scritta a mano si carica nelle impostazioni e compare su ogni preventivo.']],
  ['2.1.1','14 dicembre 2026',[
@@ -1248,10 +1256,128 @@ document.addEventListener('click',async e=>{if(e.target.id!=='spdf')return;
   D.imp.cover=(s==='__c'?src:s);D.imp.titolare=($('i_tit').value||'').trim();
   await saveImp();render();toast('Copertina salvata')});
 
+/* ---------- importi nascosti, come nelle app della banca ---------- */
+const SVGEYE=o=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>${o?'':'<path d="M4 4 20 20"/>'}</svg>`;
+const occhio=()=>{try{return localStorage.getItem('tf_occhio')==='1'}catch(x){return false}};
+function applyOcchio(){document.documentElement.classList.toggle('nomoney',occhio())}
+document.addEventListener('click',e=>{if(!e.target.closest('#occhio'))return;
+  try{localStorage.setItem('tf_occhio',occhio()?'0':'1')}catch(x){}
+  applyOcchio();render();toast(occhio()?'Importi nascosti':'Importi visibili')});
+document.head.insertAdjacentHTML('beforeend','<style>'+`
+.kpi small{display:block;margin-top:4px;font-size:11px;color:var(--mu);line-height:1.35}
+.kpi.hero small{color:rgba(255,255,255,.72)}
+:root.nomoney .kpi b,:root.nomoney .msal b,:root.nomoney .accn b{font-size:0!important}
+:root.nomoney .kpi b::after{content:'••••';font-size:24px;letter-spacing:3px}
+:root.nomoney .kpi.hero b::after{font-size:30px}
+:root.nomoney .msal b::after{content:'•••';font-size:12px;letter-spacing:1px}
+:root.nomoney .accn b::after{content:'•••';font-size:17px;letter-spacing:2px}
+:root.nomoney .eu{font-size:0!important;font-style:normal}
+:root.nomoney .eu::after{content:'•••';font-size:11px;letter-spacing:1px}
+.kpi small .eu{font-style:normal}
+:root.nomoney #ch text{opacity:0}
+#occhio{padding:0 12px}
+`+'</style>');
+
+/* ---------- aggiornamento del gestionale da GitHub ---------- */
+const ghRepo=()=>{if(D.imp.ghRepo)return String(D.imp.ghRepo);
+  const h=location.hostname.match(/^([^.]+)\.github\.io$/),r=location.pathname.split('/').filter(Boolean)[0];
+  return h&&r?h[1]+'/'+r:''};
+const b64buf=buf=>{let s='';const a=new Uint8Array(buf),C=0x8000;
+  for(let i=0;i<a.length;i+=C)s+=String.fromCharCode.apply(null,a.subarray(i,i+C));return btoa(s)};
+const ghH=t=>({'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
+const TESTO=/\.(js|html?|css|json|txt|md|svg)$/i;
+async function ghGet(repo,tok,path){
+  const r=await fetch(`https://api.github.com/repos/${repo}/contents/${encodeURIComponent(path)}?ref=main&t=${Date.now()}`,{headers:ghH(tok)});
+  if(r.status===404)return null;
+  if(!r.ok)throw new Error('GitHub ha risposto '+r.status+(r.status===401?': token non valido':r.status===403?': il token non ha il permesso di scrittura':''));
+  return r.json()}
+async function ghPut(repo,tok,path,content,sha,msg){
+  const r=await fetch(`https://api.github.com/repos/${repo}/contents/${encodeURIComponent(path)}`,{method:'PUT',headers:{...ghH(tok),'Content-Type':'application/json'},
+    body:JSON.stringify({message:msg,content,branch:'main',...(sha?{sha}:{})})});
+  if(!r.ok){let d='';try{d=(await r.json()).message||''}catch(e){}
+    throw new Error('GitHub ha rifiutato il file ('+r.status+')'+(d?': '+d:''))}
+  return r.json()}
+function validaFile(nome,testo,bytes){
+  if(!bytes)return 'il file e vuoto';
+  if(bytes>24*1024*1024)return 'il file supera i 24 MB';
+  if(/\.js$/i.test(nome)){
+    try{new Function(testo)}catch(e){return 'contiene un errore di sintassi ('+e.message+')'}
+    if(/^app\.js$/i.test(nome)&&!/const VER=/.test(testo))return 'non sembra l’app.js del gestionale';
+    if(/^config\.js$/i.test(nome)&&!/SUPA_URL/.test(testo))return 'non sembra il config.js del gestionale'}
+  if(/\.html?$/i.test(nome)&&!/<html|<!doctype/i.test(testo))return 'non sembra una pagina HTML';
+  return ''}
+const ghLog=(h,cls)=>{const el=$('gh_log');if(el)el.innerHTML+=`<div class="${cls||''}">${h}</div>`};
+async function ghCarica(){
+  const repo=($('gh_repo').value||'').trim(),tok=($('gh_tok').value||'').trim(),files=[...($('gh_files').files||[])];
+  const el=$('gh_log');if(el)el.innerHTML='';
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){ghLog('Scrivi l’archivio nella forma <b>nome/archivio</b>.','ko');return}
+  if(!tok){ghLog('Manca il token di GitHub.','ko');return}
+  if(!files.length){ghLog('Scegli prima uno o piu file.','ko');return}
+  if(repo!==D.imp.ghRepo||tok!==D.imp.ghTok){D.imp.ghRepo=repo;D.imp.ghTok=tok;await saveImp()}
+  const b=$('gh_up');if(b){b.disabled=true;b.textContent='Carico…'}
+  const prec={};let ok=0,ver='';
+  try{
+    for(const f of files){
+      const nome=f.name;
+      try{
+        const buf=await f.arrayBuffer();
+        const testo=TESTO.test(nome)?new TextDecoder().decode(buf):'';
+        const err=validaFile(nome,testo,buf.byteLength);
+        if(err){ghLog(`<b>${esc(nome)}</b>: non caricato, ${esc(err)}.`,'ko');continue}
+        const cur=await ghGet(repo,tok,nome);
+        const nuovo=b64buf(buf);
+        if(cur&&cur.content&&cur.content.replace(/\s/g,'')===nuovo){ghLog(`<b>${esc(nome)}</b>: gia aggiornato, salto.`,'eq');continue}
+        if(cur&&cur.sha)prec[nome]=cur.sha;
+        await ghPut(repo,tok,nome,nuovo,cur&&cur.sha,'Aggiornamento '+nome+' dal gestionale');
+        const m=testo.match(/const VER='([^']+)'/);if(m)ver=m[1];
+        ghLog(`<b>${esc(nome)}</b>: caricato.`,'ok');ok++;
+      }catch(e){ghLog(`<b>${esc(nome)}</b>: ${esc(e.message||'errore')}.`,'ko')}
+    }
+    if(ok){D.imp.ghPrev={repo,file:prec,quando:new Date().toISOString()};await saveImp();
+      ghLog(`${ok} file caricati${ver?', versione '+esc(ver):''}. Tra un minuto ricarica la pagina per vedere le novita.`,'ok')}
+  }finally{if(b){b.disabled=false;b.textContent='Carica su GitHub'}}}
+async function ghIndietro(){
+  const p=D.imp.ghPrev,tok=($('gh_tok').value||'').trim();
+  const el=$('gh_log');if(el)el.innerHTML='';
+  if(!p||!p.file||!Object.keys(p.file).length){ghLog('Non c’e nessuna versione precedente da ripristinare.','ko');return}
+  if(!tok){ghLog('Manca il token di GitHub.','ko');return}
+  const b=$('gh_back');if(b){b.disabled=true;b.textContent='Ripristino…'}
+  try{
+    for(const [nome,sha] of Object.entries(p.file)){
+      try{
+        const r=await fetch(`https://api.github.com/repos/${p.repo}/git/blobs/${sha}`,{headers:ghH(tok)});
+        if(!r.ok)throw new Error('non trovo la copia precedente');
+        const blob=await r.json(),cur=await ghGet(p.repo,tok,nome);
+        await ghPut(p.repo,tok,nome,String(blob.content||'').replace(/\s/g,''),cur&&cur.sha,'Ripristino '+nome+' dal gestionale');
+        ghLog(`<b>${esc(nome)}</b>: ripristinato.`,'ok');
+      }catch(e){ghLog(`<b>${esc(nome)}</b>: ${esc(e.message||'errore')}.`,'ko')}}
+    ghLog('Tra un minuto ricarica la pagina.','ok');
+  }finally{if(b){b.disabled=false;b.textContent='Torna alla versione precedente'}}}
+const updCard=()=>{const p=D.imp.ghPrev;return `<div class="card"><h3>Aggiornamento del gestionale</h3>
+<p class='note'>Scegli i file dell’aggiornamento e caricali qui: vanno su GitHub da soli, senza passare dal sito. Prima di caricarli controllo che siano validi, cosi non rischi di bloccare il gestionale.</p>
+<div class="form2"><label>Archivio su GitHub<input id="gh_repo" value="${esc(ghRepo())}" placeholder="nome/archivio" autocomplete="off"></label>
+<label>Token di GitHub<input id="gh_tok" type="password" value="${esc(D.imp.ghTok||'')}" placeholder="github_pat_..." autocomplete="off"></label></div>
+<p><input type="file" id="gh_files" multiple accept=".js,.html,.htm,.css,.json,.png,.jpg,.jpeg,.webp,.svg,.mp4,.pdf"></p>
+<p><button class="btn p" id="gh_up">Carica su GitHub</button> <button class="btn" id="gh_back">Torna alla versione precedente</button>${D.imp.ghTok?' <button class="btn" id="gh_del">Dimentica il token</button>':''}</p>
+<div id="gh_log" class="ghlog"></div>
+${p&&p.quando?`<p class='note'>Ultimo aggiornamento da qui: ${esc(fd(String(p.quando).slice(0,10)))}, ${esc(Object.keys(p.file||{}).join(', '))}.</p>`:''}
+<details class='nov'><summary>Come si ottiene il token, una volta sola</summary><ol>
+<li>Su GitHub apri Settings, poi in fondo Developer settings.</li>
+<li>Personal access tokens, Fine-grained tokens, Generate new token.</li>
+<li>In Repository access scegli Only select repositories e seleziona <b>${esc((ghRepo()||'owner/gestionale').split('/')[1]||'gestionale')}</b>.</li>
+<li>In Repository permissions metti <b>Contents</b> su <b>Read and write</b>.</li>
+<li>Scegli una scadenza, genera il token e incollalo qui sopra.</li>
+</ol><p class='note'>Cosi il token vale solo per questo archivio e solo per i file: non tocca il resto del tuo account. Resta salvato nel tuo archivio online insieme alle altre impostazioni. Se ti serve toglierlo, usa «Dimentica il token»; su GitHub puoi revocarlo quando vuoi.</p></details></div>`};
+document.addEventListener('click',async e=>{
+  if(e.target.id==='gh_up'){e.preventDefault();await ghCarica();return}
+  if(e.target.id==='gh_back'){e.preventDefault();await ghIndietro();return}
+  if(e.target.id==='gh_del'){e.preventDefault();delete D.imp.ghTok;await saveImp();render();toast('Token rimosso')}});
+document.head.insertAdjacentHTML('beforeend','<style>.ghlog{margin-top:10px;font-size:13px;line-height:1.7}.ghlog .ok{color:var(--ok)}.ghlog .ko{color:var(--ne)}.ghlog .eq{color:var(--mu)}.ghlog div{padding:2px 0}</style>');
+
 /* ---------- accesso ---------- */
 async function boot(){
   const au=$('auth'),fm=$('authf'),er=$('autherr');
-  const go=async()=>{au.hidden=true;const ok=await load();const g=getTema();applyTema(g[0],g[1]);applySfondo();if(ok){await seedAdmin();pollStati();setInterval(pollStati,45000)}
+  const go=async()=>{au.hidden=true;const ok=await load();const g=getTema();applyTema(g[0],g[1]);applySfondo();applyOcchio();if(ok){await seedAdmin();pollStati();setInterval(pollStati,45000)}
     try{if(localStorage.getItem('tf_ver')!==VER){localStorage.setItem('tf_ver',VER);setTimeout(()=>toast('Aggiornato alla versione '+VER+': le novita sono nelle impostazioni'),900)}}catch(x){}};
   const {data:{session}}=await SB.auth.getSession();
   if(session){await go();return}
