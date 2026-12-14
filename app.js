@@ -89,7 +89,7 @@ const riga=r=>`<div class="riga"><input placeholder="Descrizione" value="${esc(r
 let cur=null;const dlg=$('dlg');
 function infoBlock(c,it){
   if(c==='eventi'&&it.id){const pg=pagato(it.id),pr=+it.prezzo||0,pc=pr?Math.min(100,pg/pr*100):0;const L=D.movimenti.filter(m=>m.evento===it.id&&m.tipo==='Entrata');
-    return `<div class="info w"><b>Incassi: ${eur(pg)} su ${eur(pr)}</b> · residuo ${eur(pr-pg)}<div class="bar" style="margin:8px 0"><i style="width:${pc}%"></i></div>${L.map(m=>`<p class="note">${fd(m.data)} · ${esc(m.cat)} · ${eur(m.importo)} · ${esc(m.metodo)}</p>`).join('')||'<p class="note">Nessun incasso registrato.</p>'}</div>`}
+    return `<div class="info w" id="incb">${incHTML(it.id)}</div>`}
   if(c==='clienti'&&it.id){const ev=D.eventi.filter(e=>e.cliente===it.id);return `<div class="info w"><b>Storico: ${ev.length} serviz${ev.length===1?'io':'i'} · incassato ${eur(ev.reduce((a,e)=>a+pagato(e.id),0))}</b>${ev.map(e=>`<p class="note">${fd(e.data)} · ${esc(e.titolo)} · ${esc(e.stato)}</p>`).join('')}</div>`}
   return '';
 }
@@ -857,7 +857,8 @@ V.acconti=function(){
     return `<div class="card"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:200px"><h3>${esc(o.e.titolo)}</h3><p class="note" style="margin:4px 0 0">${cl.nome?esc(cl.nome)+' &middot; ':''}${o.e.data?`<span class="${late?'late':''}">${fd(o.e.data)}</span>`:'senza data'} ${tag(o.e.stato)}</p></div></div>
     <div class="accb"><i style="width:${pc}%"></i></div>
     <div class="accn"><div><span>Totale</span><b>${eur(o.tot)}</b></div><div><span>Incassato</span><b>${eur(o.pg)}</b></div><div><span>Residuo</span><b class="${o.res>0.004?'late':''}">${eur(o.res)}</b></div><div><span>Pagato</span><b>${pc}%</b></div></div>
-    ${L2.length?L2.map(m=>{const w=accWa(o,accRic(o,m));return `<div class="accr"><span class="dt">${dmy(m.data)}</span><span>${esc(m.cat||'Acconto')}${m.metodo&&m.metodo!=='Non indicato'?' &middot; '+esc(m.metodo):''}</span><span class="im">${eur(m.importo)}</span><button type="button" class="btn" data-ed="movimenti:${esc(m.id)}">Modifica</button>${w?`<a class="btn" href="${esc(w)}" target="_blank" rel="noopener">Ricevuta</a>`:''}</div>`}).join(''):'<div class="accr"><span class="dt">Nessun acconto registrato</span></div>'}
+    ${o.res<-0.004?`<p class="incw">Incassato ${eur(o.pg)} contro un totale di ${eur(o.tot)}: ${eur(-o.res)} di troppo. Togli l’incasso sbagliato qui sotto oppure <button type="button" class="btn" data-inc="fix" data-e="${esc(o.e.id)}">porta il totale a ${eur(o.pg)}</button>.</p>`:''}
+    ${L2.length?L2.map(m=>{const w=accWa(o,accRic(o,m));return `<div class="accr"><span class="dt">${dmy(m.data)}</span><span>${esc(m.cat||'Acconto')}${m.metodo&&m.metodo!=='Non indicato'?' &middot; '+esc(m.metodo):''}</span><span class="im">${eur(m.importo)}</span><button type="button" class="btn" data-ed="movimenti:${esc(m.id)}">Modifica</button><button type="button" class="btn" data-inc="del" data-m="${esc(m.id)}" data-e="${esc(o.e.id)}">Elimina</button>${w?`<a class="btn" href="${esc(w)}" target="_blank" rel="noopener">Ricevuta</a>`:''}</div>`}).join(''):'<div class="accr"><span class="dt">Nessun acconto registrato</span></div>'}
     <div class="acca"><button type="button" class="btn p" data-ac="add" data-e="${esc(o.e.id)}">+ Registra acconto</button>${o.res>0.004?(wa?`<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Promemoria WhatsApp</a>`:'')+`<button type="button" class="btn" data-ac="copy" data-e="${esc(o.e.id)}">Copia testo</button>`:''}<button type="button" class="btn" data-ed="eventi:${esc(o.e.id)}">Apri evento</button></div>${o.res>0.004&&!wa?'<p class="note" style="margin:8px 0 0">Per il promemoria su WhatsApp aggiungi il telefono del cliente.</p>':''}</div>`}).join('')
    :`<div class="card"><div class="empty">${f==='aperti'?'Nessun lavoro in sospeso: tutto incassato.':'Nessun lavoro da mostrare.'}</div></div>`)+
   (TL.length>L.length?`<div class="card"><p class="note" style="margin:0">Mostrati i 60 piu recenti su ${TL.length}. Per i lavori aperti usa il filtro «Da incassare».</p></div>`:'')};
@@ -896,8 +897,12 @@ document.addEventListener('click',async e=>{
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- versione e novita ---------- */
-const VER='2.5.1';
+const VER='2.6.0';
 const NOVITA=[
+ ['2.6.0','14 dicembre 2026',[
+  'Dentro la scheda di ogni evento c’e Incassi e saldo: vedi totale, incassato e residuo, elimini un incasso sbagliato e ne registri uno nuovo senza passare dalla cassa.',
+  'Quando gli incassi superano il totale il gestionale lo segnala e propone di allineare il totale.',
+  'Gli acconti si eliminano anche dalla sezione Acconti.']],
  ['2.5.1','14 dicembre 2026',[
   'Quando un catalogo PDF non contiene testo da leggere il gestionale lo dice chiaramente, invece di mostrare un elenco vuoto.']],
  ['2.5.0','14 dicembre 2026',[
@@ -1610,6 +1615,60 @@ document.head.insertAdjacentHTML('beforeend','<style>'+`
 .candh input[data-cnome]{flex:1;min-width:180px}
 .candh input[data-cpr]{width:110px;text-align:right}
 .cand textarea{width:100%}
+`+'</style>');
+
+/* ---------- incassi dentro la scheda dell'evento ---------- */
+const METODI=['Bonifico','Contanti','Carta','Satispay','PayPal','Assegno','Altro'];
+function incHTML(eid){
+  const ev=D.eventi.find(x=>x.id===eid);if(!ev)return '';
+  const tot=r2(ev.prezzo),L=accDi(eid),pg=r2(L.reduce((a,m)=>a+(+m.importo||0),0)),res=r2(tot-pg);
+  const avviso=res<-0.004?`<p class="incw">Hai registrato ${eur(pg)} ma il totale dell’evento è ${eur(tot)}: ci sono ${eur(-res)} di troppo. Togli un incasso sbagliato qui sotto, oppure <button type="button" class="btn" data-inc="fix" data-e="${esc(eid)}">porta il totale a ${eur(pg)}</button>.</p>`
+    :(tot<=0?`<p class="note">Questo evento non ha un prezzo: scrivilo nel campo Prezzo qui sopra e salva, così il residuo viene calcolato.</p>`:'');
+  const pc=tot>0?Math.max(0,Math.min(100,pg/tot*100)):0;
+  return `<b>Incassi e saldo</b><div class="bar" style="margin:8px 0"><i style="width:${pc}%"></i></div>
+  <div class="accn" style="margin-top:0"><div><span>Totale</span><b>${eur(tot)}</b></div><div><span>Incassato</span><b>${eur(pg)}</b></div><div><span>Residuo</span><b class="${res>0.004?'late':''}">${eur(res)}</b></div></div>
+  ${avviso}
+  ${L.length?L.map(m=>`<div class="accr"><span class="dt">${dmy(m.data)}</span><span>${esc(m.cat||'Acconto')}${m.metodo&&m.metodo!=='Non indicato'?' · '+esc(m.metodo):''}</span><span class="im">${eur(m.importo)}</span><button type="button" class="btn" data-inc="del" data-m="${esc(m.id)}" data-e="${esc(eid)}">Elimina</button></div>`).join('')
+    :'<p class="note" style="margin:8px 0 0">Nessun incasso registrato.</p>'}
+  <div class="incadd"><input type="number" step="0.01" inputmode="decimal" id="inc_imp" placeholder="Importo" value="${res>0.004?res:''}">
+  <input type="date" id="inc_data" value="${today}">
+  <select id="inc_met">${METODI.map(m=>`<option${m==='Bonifico'?' selected':''}>${m}</option>`).join('')}</select>
+  <button type="button" class="btn p" data-inc="add" data-e="${esc(eid)}">Registra incasso</button></div>
+  ${res>0.004&&tot>0?`<p style="margin:8px 0 0"><button type="button" class="btn" data-inc="saldo" data-e="${esc(eid)}">Segna come saldato per intero (${eur(res)})</button></p>`:''}`}
+const incRefresh=eid=>{const b=$('incb');if(b)b.innerHTML=incHTML(eid)};
+async function incAzione(a,t){
+  const eid=t.dataset.e,ev=D.eventi.find(x=>x.id===eid);if(!ev)return;
+  if(a==='del'){
+    if(!t.dataset.ok){t.dataset.ok='1';const o=t.textContent;t.textContent='Confermi?';t.classList.add('ko');
+      setTimeout(()=>{if(t.isConnected&&t.dataset.ok){delete t.dataset.ok;t.textContent=o;t.classList.remove('ko')}},4000);return}
+    await del('movimenti',t.dataset.m);incRefresh(eid);toast('Incasso eliminato');return}
+  if(a==='fix'){
+    const pg=r2(accDi(eid).reduce((x,m)=>x+(+m.importo||0),0));
+    ev.prezzo=pg;await put('eventi',ev);
+    const f=document.querySelector('#frm [name=prezzo]');if(f)f.value=pg;
+    incRefresh(eid);toast('Totale aggiornato a '+eur(pg));return}
+  if(a==='saldo'||a==='add'){
+    const tot=r2(ev.prezzo),pgv=r2(accDi(eid).reduce((x,m)=>x+(+m.importo||0),0));
+    let imp,data=today,met='Bonifico';
+    if(a==='saldo')imp=r2(tot-pgv);
+    else{imp=r2(($('inc_imp')||{}).value);data=($('inc_data')||{}).value||today;met=($('inc_met')||{}).value||'Bonifico'}
+    if(!(imp>0)){toast('Scrivi un importo maggiore di zero');return}
+    const primo=pgv<=0.004;
+    await put('movimenti',{id:'mov_'+Math.random().toString(36).slice(2,9),data,tipo:'Entrata',
+      importo:imp,cat:(primo&&imp<tot-0.004)?'Acconto':'Saldo',metodo:met,evento:eid,
+      desc:ev.titolo||'Incasso',note:''});
+    incRefresh(eid);toast('Incasso registrato')}}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-inc]');if(!t)return;
+  e.preventDefault();e.stopPropagation();await incAzione(t.dataset.inc,t)},true);
+document.head.insertAdjacentHTML('beforeend','<style>'+`
+#incb .accr{border-top-color:color-mix(in srgb,var(--ink) 12%,transparent)}
+#incb .accn b{font-size:17px}
+.incadd{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.incadd input[type=number]{width:110px}
+.incadd input[type=date]{width:150px}
+.incadd select{width:130px}
+.incw{background:color-mix(in srgb,var(--ne) 12%,transparent);border:1px solid color-mix(in srgb,var(--ne) 35%,transparent);border-radius:12px;padding:10px 12px;margin:10px 0 0;font-size:13px;line-height:1.5}
+.incw .btn{min-height:32px;padding:0 10px;margin-top:6px}
 `+'</style>');
 
 /* ---------- accesso ---------- */
