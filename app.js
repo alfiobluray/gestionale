@@ -896,8 +896,10 @@ document.addEventListener('click',async e=>{
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- versione e novita ---------- */
-const VER='2.5.0';
+const VER='2.5.1';
 const NOVITA=[
+ ['2.5.1','14 dicembre 2026',[
+  'Quando un catalogo PDF non contiene testo da leggere il gestionale lo dice chiaramente, invece di mostrare un elenco vuoto.']],
  ['2.5.0','14 dicembre 2026',[
   'Quando carichi un catalogo PDF il gestionale ne legge i servizi con i prezzi e te li propone: controlli e li aggiungi al listino.',
   'Ogni servizio resta legato alla sua pagina del catalogo, che nei preventivi si allega da sola.',
@@ -1546,12 +1548,14 @@ async function estraiServizi(src,voci,avanz){
   const lib=await loadPdfJs();
   const data=src instanceof Blob?await src.arrayBuffer():src;
   const pdf=await lib.getDocument({data}).promise;
-  const tot=Math.min(pdf.numPages,30),out=[];
+  const tot=Math.min(pdf.numPages,30),out=[];let testo=0,prezzi=0;
   for(let i=1;i<=tot;i++){
     if(avanz)avanz(i,tot);
     const pg=await pdf.getPage(i),tc=await pg.getTextContent();
+    testo+=tc.items.filter(x=>String(x.str||'').trim()).length;
     const s=servizioDaPagina(righeDaPagina(tc.items),(voci&&voci[i-1]&&voci[i-1].f)||'',i);
-    if(s)out.push(s)}
+    if(s){if(s.prezzo)prezzi++;out.push(s)}}
+  out.testo=testo;out.prezzi=prezzi;out.pagine=tot;
   return out}
 async function candidatiDaCatalogo(id,btn){
   const c=catsGet().find(x=>x.id===id);if(!c||!c.pdf)return;
@@ -1560,9 +1564,12 @@ async function candidatiDaCatalogo(id,btn){
   try{
     const r=await fetch(c.pdf+'?t='+Date.now());if(!r.ok)throw new Error('non trovo il PDF sul sito');
     const L=await estraiServizi(await r.blob(),c.pagine||[],(i,t)=>{const el=$('cat_prog');if(el)el.textContent='Pagina '+i+' di '+t});
-    CANDS={cat:c.nome,catId:id,cate:CATOPT.find(x=>c.nome.toLowerCase().includes(x.toLowerCase().split('/')[0]))||'Pacchetti foto',L};
-    if(!L.length)catLog('In questo PDF non ho trovato servizi con un prezzo. Puoi aggiungerli a mano con «+ Servizio».','ko');
+    if(L.length){CANDS={cat:c.nome,catId:id,cate:CATOPT.find(x=>c.nome.toLowerCase().includes(x.toLowerCase().split('/')[0]))||'Pacchetti foto',L};
+      catLog(`Trovati ${L.length} servizi su ${L.pagine} pagine: controllali qui sopra.`,'ok')}
+    else if(!L.testo)catLog('Questo PDF non contiene testo: \u00e8 fatto di sole immagini, come una foto di ogni pagina. Non c\u2019\u00e8 niente da leggere, quindi i servizi vanno inseriti a mano con «+ Servizio», oppure duplicando uno simile. Le pagine da allegare ai preventivi funzionano lo stesso.','ko');
+    else catLog('Il testo c\u2019\u00e8 ma non ho riconosciuto nessun prezzo in euro. Aggiungi i servizi a mano con «+ Servizio».','ko');
     render();
+    setTimeout(()=>{const el=$('cand_box')||$('cat_log');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},120);
   }catch(e){console.error(e);catLog('Non ha funzionato: '+esc(e.message||'errore')+'.','ko');render()}
   finally{if(btn){btn.disabled=false;btn.textContent=o}}}
 async function aggiungiCandidati(){
