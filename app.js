@@ -463,7 +463,12 @@ async function makePDFv2(q){
   return doc}
 const PGN=[1,2,3,4,5,6,7,8],PGT=['Copertina','Servizio Base','Servizio Completo','Servizio Premium','Video','Specchio Magico','Stampa live','Contatti'];
 const SVC_PG={lst_base:2,lst_completo:3,lst_premium:4,lst_video:5,lst_live:5,lst_specchio:6,lst_stampa:7,lst_operatore:7};
-const pgAuto=()=>{const s=new Set([1]);PV.righe.forEach(r=>{if(SVC_PG[r.k])s.add(SVC_PG[r.k])});s.add(8);return [...s].sort((a,b)=>a-b)};
+const pgAuto=()=>{const s=new Set();let base=false;
+  PV.righe.forEach(r=>{const it=D.catalogo.find(x=>x.id===r.k);
+    if(it&&it.pag)s.add(it.pag);
+    else if(SVC_PG[r.k]){s.add(pagKey(SVC_PG[r.k]));base=true}});
+  if(base||!s.size){s.add('cat-pag1.jpg');s.add('cat-pag8.jpg')}
+  return [...s]};
 const pvPages=()=>{const sel=new Set((PV.pag||[]).map(pagKey));
   return catsGet().map(c=>`${catsGet().length>1?`<p class='note' style='margin:10px 0 4px'><b>${esc(c.nome)}</b></p>`:''}<div class='thumbs'>${(c.pagine||[]).map((p,i)=>{const on=sel.has(p.f);
     return `<button class='th${on?' on':''}' data-pv='pg' data-n='${esc(p.f)}' aria-pressed='${on}'><img src='${esc(p.f)}' alt='' loading='lazy'><span>${i+1}. ${esc(p.t||'')}</span></button>`}).join('')}</div>`).join('')};
@@ -891,8 +896,12 @@ document.addEventListener('click',async e=>{
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- versione e novita ---------- */
-const VER='2.4.0';
+const VER='2.5.0';
 const NOVITA=[
+ ['2.5.0','14 dicembre 2026',[
+  'Quando carichi un catalogo PDF il gestionale ne legge i servizi con i prezzi e te li propone: controlli e li aggiungi al listino.',
+  'Ogni servizio resta legato alla sua pagina del catalogo, che nei preventivi si allega da sola.',
+  'Il pulsante «Ricava i servizi» rifa la lettura anche sui cataloghi gia caricati.']],
  ['2.4.0','14 dicembre 2026',[
   'Piu cataloghi: carichi un PDF dalla sezione Catalogo, diventa pagine da allegare ai preventivi e resta scaricabile.',
   'Nel preventivo le pagine da allegare sono divise per catalogo.',
@@ -1446,9 +1455,12 @@ async function catCarica(){
     const nfPdf=pre+'.pdf',curP=await ghGet(repo,tok,nfPdf);
     await ghPut(repo,tok,nfPdf,b64buf(await f.arrayBuffer()),curP&&curP.sha,'Catalogo '+nome+', PDF');
     catLog('PDF caricato.','ok');
-    D.imp.cataloghi=[...catsGet(),{id:'k'+ora,nome,pdf:nfPdf,pagine:voci}];
-    await saveImp();render();
+    const nid='k'+ora;
+    D.imp.cataloghi=[...catsGet(),{id:nid,nome,pdf:nfPdf,pagine:voci}];
+    await saveImp();
     toast('Catalogo aggiunto');
+    try{const L=await estraiServizi(f,voci);if(L.length)CANDS={cat:nome,catId:nid,cate:CATOPT.find(x=>nome.toLowerCase().includes(x.toLowerCase().split('/')[0]))||'Pacchetti foto',L}}catch(x){console.error(x)}
+    render();
   }catch(e){console.error(e);catLog('Non ha funzionato: '+esc(e.message||'errore')+'.','ko')}
   finally{const bb=$('cat_up');if(bb){bb.disabled=false;bb.textContent='Aggiungi il catalogo'}}}
 async function catRinomina(id){
@@ -1465,9 +1477,10 @@ async function catTogli(id,btn){
   D.imp.cataloghi=L.filter(x=>x.id!==id);
   await saveImp();render();toast('Catalogo tolto dall’elenco')}
 const catsCard=()=>{const L=catsGet(),tok=!!D.imp.ghTok;
-  return `<div class="card"><h3>I tuoi cataloghi</h3><p class='note'>Ogni catalogo diventa una serie di pagine da allegare ai preventivi. Spunta quelle da mettere di default nei preventivi nuovi.</p>
+  return candCard()+`<div class="card"><h3>I tuoi cataloghi</h3><p class='note'>Ogni catalogo diventa una serie di pagine da allegare ai preventivi. Spunta quelle da mettere di default nei preventivi nuovi.</p>
   ${L.map(c=>`<div class="catbox"><div class="cathd"><b>${esc(c.nome)}</b><span class="note">${(c.pagine||[]).length} pagine</span>
     <span class="catact">${c.pdf?`<button type="button" class="btn" data-dlcat="${esc(c.pdf)}">Scarica il PDF</button>`:''}
+    ${c.pdf?`<button type="button" class="btn" data-catsvc="${esc(c.id)}">Ricava i servizi</button>`:''}
     <button type="button" class="btn" data-catren="${esc(c.id)}">Rinomina</button>
     ${L.length>1?`<button type="button" class="btn" data-catdel="${esc(c.id)}">Togli</button>`:''}</span></div>
     <div class='thumbs'>${(c.pagine||[]).map((p,i)=>`<div class='th2'><button class='th' data-lb='${esc(p.f)}' aria-label='Apri ${esc(p.t||('pagina '+(i+1)))}'><img src='${esc(p.f)}' alt='' loading='lazy'></button><label class='chk'><input type='checkbox' data-dp='${esc(p.f)}'${(D.imp.pagDef||[]).map(pagKey).includes(p.f)?' checked':''}> ${i+1}. ${esc(p.t||'')}</label></div>`).join('')}</div></div>`).join('')}
@@ -1493,6 +1506,103 @@ document.head.insertAdjacentHTML('beforeend','<style>'+`
 .lcard .ldup{position:absolute;right:10px;bottom:10px;min-height:30px;padding:0 10px;font-size:12px;opacity:0;transition:opacity .15s}
 .lcard:hover .ldup,.lcard:focus-within .ldup{opacity:1}
 @media(hover:none){.lcard .ldup{opacity:1;position:static;margin-top:8px}}
+`+'</style>');
+
+/* ---------- servizi ricavati dal PDF del catalogo ---------- */
+let CANDS=null;
+const CATOPT=['Pacchetti foto','Video','Extra e stampe','Matrimonio','Feste','Battesimo/Comunione','Aziende','Ritratti','Extra'];
+const numIt=s=>{const t=String(s).replace(/[^\d.,]/g,'');if(!t)return 0;
+  if(/,\d{1,2}$/.test(t))return +t.replace(/\./g,'').replace(',','.')||0;
+  return +t.replace(/,/g,'')||0};
+function righeDaPagina(items){
+  const R=[];
+  for(const it of items){
+    const t=String(it.str||'').replace(/\s+/g,' ').trim();if(!t)continue;
+    const y=Math.round((it.transform?it.transform[5]:0)/3);
+    const h=it.transform?Math.abs(it.transform[3])||Math.abs(it.transform[0]):10;
+    const r=R.find(x=>x.y===y);
+    if(r){r.t+=(r.t.endsWith(' ')?'':' ')+t;r.h=Math.max(r.h,h)}
+    else R.push({y,h,t})}
+  return R.filter(r=>r.t.trim()).sort((a,b)=>b.y-a.y)}
+function servizioDaPagina(righe,file,n){
+  if(!righe.length)return null;
+  const hMax=Math.max(...righe.map(r=>r.h));
+  const i0=righe.findIndex(r=>r.h>=hMax*0.92&&/[a-zA-Z]{3}/.test(r.t));
+  let tit=null;
+  if(i0>=0){const parti=[righe[i0]];
+    for(let j=i0+1;j<righe.length&&parti.length<3;j++){
+      if(righe[j].h>=hMax*0.92&&/[a-zA-Z]{2}/.test(righe[j].t))parti.push(righe[j]);else break}
+    tit={h:righe[i0].h,t:parti.map(x=>x.t).join(' '),parti:parti.map(x=>x.t)}}
+  const pr=righe.filter(r=>/(€|EUR)\s*[\d.,]{2,}|[\d.,]{2,}\s*(€|EUR)/i.test(r.t))
+                .map(r=>({v:numIt(r.t),h:r.h,t:r.t})).filter(x=>x.v>=10&&x.v<100000)
+                .sort((a,b)=>b.h-a.h);
+  if(!tit&&!pr.length)return null;
+  const esclusi=new Set([...(tit?tit.parti:[]),...pr.map(x=>x.t)].filter(Boolean));
+  const desc=righe.filter(r=>!esclusi.has(r.t)&&r.t.length>8&&!/^(trinacria|www\.|@|\+39)/i.test(r.t.trim()))
+    .map(r=>r.t.trim()).slice(0,8).join('\n');
+  return {on:!!(tit&&pr.length),nome:tit?nice(tit.t.trim()).slice(0,60):'Pagina '+n,
+    prezzo:pr.length?pr[0].v:0,desc:desc.slice(0,600),pag:file,n}}
+async function estraiServizi(src,voci,avanz){
+  const lib=await loadPdfJs();
+  const data=src instanceof Blob?await src.arrayBuffer():src;
+  const pdf=await lib.getDocument({data}).promise;
+  const tot=Math.min(pdf.numPages,30),out=[];
+  for(let i=1;i<=tot;i++){
+    if(avanz)avanz(i,tot);
+    const pg=await pdf.getPage(i),tc=await pg.getTextContent();
+    const s=servizioDaPagina(righeDaPagina(tc.items),(voci&&voci[i-1]&&voci[i-1].f)||'',i);
+    if(s)out.push(s)}
+  return out}
+async function candidatiDaCatalogo(id,btn){
+  const c=catsGet().find(x=>x.id===id);if(!c||!c.pdf)return;
+  const o=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='Leggo…'}
+  CATMSG=[];
+  try{
+    const r=await fetch(c.pdf+'?t='+Date.now());if(!r.ok)throw new Error('non trovo il PDF sul sito');
+    const L=await estraiServizi(await r.blob(),c.pagine||[],(i,t)=>{const el=$('cat_prog');if(el)el.textContent='Pagina '+i+' di '+t});
+    CANDS={cat:c.nome,catId:id,cate:CATOPT.find(x=>c.nome.toLowerCase().includes(x.toLowerCase().split('/')[0]))||'Pacchetti foto',L};
+    if(!L.length)catLog('In questo PDF non ho trovato servizi con un prezzo. Puoi aggiungerli a mano con «+ Servizio».','ko');
+    render();
+  }catch(e){console.error(e);catLog('Non ha funzionato: '+esc(e.message||'errore')+'.','ko');render()}
+  finally{if(btn){btn.disabled=false;btn.textContent=o}}}
+async function aggiungiCandidati(){
+  if(!CANDS)return;
+  const box=$('cand_box');if(!box)return;
+  const cate=$('cand_cat')?$('cand_cat').value:'Pacchetti foto';
+  const righe=[...box.querySelectorAll('[data-cand]')];
+  let n=0;
+  for(const r of righe){
+    if(!r.querySelector('[data-cok]').checked)continue;
+    const nome=(r.querySelector('[data-cnome]').value||'').trim();
+    if(!nome)continue;
+    const prezzo=numIt(r.querySelector('[data-cpr]').value);
+    const desc=(r.querySelector('[data-cdesc]').value||'').trim();
+    await put('catalogo',{id:'cat_'+Math.random().toString(36).slice(2,9),nome,cat:cate,prezzo,durata:'',desc,pag:r.dataset.cpag||''});
+    n++}
+  CANDS=null;render();
+  toast(n?n+' servizi aggiunti al listino':'Nessun servizio selezionato')}
+const candCard=()=>{if(!CANDS)return '';
+  return `<div class="card"><h3>Servizi trovati in «${esc(CANDS.cat)}»</h3>
+  <p class='note'>Li ho ricavati leggendo il PDF: controlla nome, prezzo e descrizione, togli la spunta a quelli che non ti servono e aggiungili al listino. Ogni servizio resta legato alla sua pagina, cosi nei preventivi la pagina giusta si allega da sola.</p>
+  <label class='fl' style='max-width:320px'>Categoria per tutti<select id="cand_cat">${CATOPT.map(c=>`<option${c===CANDS.cate?' selected':''}>${c}</option>`).join('')}</select></label>
+  <div id="cand_box">${CANDS.L.map((s,i)=>`<div class="cand" data-cand="${i}" data-cpag="${esc(s.pag||'')}">
+    <div class="candh"><label class="chk"><input type="checkbox" data-cok ${s.on?'checked':''}> Pagina ${s.n}</label>
+      <input data-cnome value="${esc(s.nome)}" placeholder="Nome del servizio">
+      <input data-cpr value="${s.prezzo?eur(s.prezzo).replace(/\s?€/,''):''}" placeholder="Prezzo" inputmode="decimal"></div>
+    <textarea data-cdesc rows="3" placeholder="Cosa include">${esc(s.desc)}</textarea></div>`).join('')}</div>
+  <p><button class="btn p" id="cand_add">Aggiungi al listino</button> <button class="btn" id="cand_no">Lascia perdere</button></p></div>`};
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-catsvc]');
+  if(b){e.preventDefault();await candidatiDaCatalogo(b.dataset.catsvc,b);return}
+  if(e.target.id==='cand_add'){e.preventDefault();await aggiungiCandidati();return}
+  if(e.target.id==='cand_no'){e.preventDefault();CANDS=null;render()}});
+document.head.insertAdjacentHTML('beforeend','<style>'+`
+.cand{border:1px solid var(--ln);border-radius:14px;padding:12px;margin:10px 0}
+.candh{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.candh .chk{min-width:110px}
+.candh input[data-cnome]{flex:1;min-width:180px}
+.candh input[data-cpr]{width:110px;text-align:right}
+.cand textarea{width:100%}
 `+'</style>');
 
 /* ---------- accesso ---------- */
