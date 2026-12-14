@@ -183,7 +183,7 @@ todo(){const L=[...D.todo].sort((a,b)=>a.fatto-b.fatto||(a.data||'9').localeComp
   return head('To-do',D.todo.filter(t=>!t.fatto).length+' attività aperte.',`<button class="btn p" data-new="todo">+ Attività</button>`)+`<div class="card">${L.length?L.map(t=>`<div style="display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ln)"><input type="checkbox" data-tg="${esc(t.id)}" ${t.fatto?'checked':''} style="width:22px;height:22px" aria-label="Fatto"><span data-ed="todo:${t.id}" style="flex:1;cursor:pointer;${t.fatto?'text-decoration:line-through;color:var(--mu)':''}">${esc(t.testo)}</span><span class="${t.data&&t.data<today&&!t.fatto?'neg':'note'}">${fd(t.data)}</span></div>`).join(''):'<div class="empty">Niente da fare</div>'}</div>`},
 clienti(){const q=filt.q.toLowerCase();const L=D.clienti.filter(c=>(c.nome+c.tel+c.email).toLowerCase().includes(q)).sort((a,b)=>a.nome.localeCompare(b.nome));
   return head('Clienti',D.clienti.length+' in rubrica.',`<button class="btn p" data-new="clienti">+ Nuovo cliente</button>`)+`<div class="tools"><input id="q" placeholder="Cerca…" value="${esc(filt.q)}"></div><div class="card">${L.length?`<table class="stack"><thead><tr><th>Nome</th><th>Tipo</th><th>Telefono</th><th>Email</th><th class="n">Servizi</th><th class="n">Incassato</th></tr></thead><tbody>${L.map(c=>{const ev=D.eventi.filter(e=>e.cliente===c.id);return `<tr class="cl" data-ed="clienti:${c.id}"><td><b>${esc(c.nome)}</b></td><td>${esc(c.tipo)}</td><td>${esc(c.tel)}</td><td>${esc(c.email)}</td><td class="n">${ev.length}</td><td class="n">${eur(ev.reduce((a,e)=>a+pagato(e.id),0))}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">Nessun cliente</div>'}</div>`},
-catalogo(){return head('Catalogo pacchetti','I prezzi si riusano in preventivi ed eventi.',`<button class="btn p" data-new="catalogo">+ Pacchetto</button>`)+`<div class="card">${D.catalogo.length?`<table class="stack"><thead><tr><th>Pacchetto</th><th>Categoria</th><th>Durata</th><th>Include</th><th class="n">Prezzo</th></tr></thead><tbody>${D.catalogo.map(p=>`<tr class="cl" data-ed="catalogo:${p.id}"><td><b>${esc(p.nome)}</b></td><td>${esc(p.cat)}</td><td>${esc(p.durata)}</td><td>${esc(p.desc)}</td><td class="n">${eur(p.prezzo)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Catalogo vuoto</div>'}</div>`},
+catalogo(){return head('Catalogo pacchetti','I prezzi si riusano in preventivi ed eventi.',`<button class="btn p" data-new="catalogo">+ Pacchetto</button>`)+`<div class="card">${D.catalogo.length?`<table class="stack"><thead><tr><th>Pacchetto</th><th>Categoria</th><th>Durata</th><th>Include</th><th class="n">Prezzo</th><th></th></tr></thead><tbody>${D.catalogo.map(p=>`<tr class="cl" data-ed="catalogo:${p.id}"><td><b>${esc(p.nome)}</b></td><td>${esc(p.cat)}</td><td>${esc(p.durata)}</td><td>${esc(p.desc)}</td><td class="n">${eur(p.prezzo)}</td><td class="n"><button type="button" class="btn" data-dup="${esc(p.id)}">Duplica</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Catalogo vuoto</div>'}</div>`},
 staff(){return head('Staff','Collaboratori e compensi a evento.',`<button class="btn p" data-new="staff">+ Collaboratore</button>`)+`<div class="card">${D.staff.length?`<table class="stack"><thead><tr><th>Nome</th><th>Ruolo</th><th>Telefono</th><th class="n">Eventi</th><th class="n">Compenso</th></tr></thead><tbody>${D.staff.map(s=>`<tr class="cl" data-ed="staff:${s.id}"><td><b>${esc(s.nome)}</b></td><td>${esc(s.ruolo)}</td><td>${esc(s.tel)}</td><td class="n">${D.eventi.filter(e=>e.staff===s.id).length}</td><td class="n">${eur(s.tariffa)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nessun collaboratore</div>'}</div>`},
 cassa(){const L=D.movimenti.filter(m=>!filt.mese||m.data.startsWith(filt.mese)).filter(m=>(m.desc+m.cat).toLowerCase().includes(filt.q.toLowerCase())).filter(m=>!filt.cat||m.cat===filt.cat).sort((a,b)=>b.data.localeCompare(a.data));
   const en=L.filter(m=>m.tipo==='Entrata').reduce((a,m)=>a+ +m.importo,0),us=L.filter(m=>m.tipo==='Uscita').reduce((a,m)=>a+ +m.importo,0);
@@ -401,7 +401,7 @@ V.preventivo=function(){if(!PV)return V.preventivi();const q=PV;if(!PV.pag)PV.pa
   <div class='pva'><button class='btn p' data-pv='save'>Salva preventivo</button><button class='btn' data-pv='pdf'>Scarica PDF</button><button class='btn p' data-pv='share'>Invia con PDF</button><a class='btn' id='wa' target='_blank' rel='noopener'>WhatsApp</a><a class='btn' id='ml' target='_blank' rel='noopener'>Email</a><button class='btn' data-pv='copy'>Copia testo</button><button class='btn' data-pv='event'>Accetta e crea evento</button>${q.isNew?'':`<button class='btn qx' data-qdel='${esc(q.id)}'>Elimina preventivo</button>`}</div><p class='note' id='pvnote'></p></div></div></div>`};
 const _vp=V.preventivi;V.preventivi=function(){return _vp().replace('</button></div>','</button></div>'+listinoBanner())};
 V.catalogo=function(){const g={};D.catalogo.forEach(p=>{(g[p.cat||'Altro']=g[p.cat||'Altro']||[]).push(p)});
-  return head('Catalogo e listino','I servizi e i prezzi che alimentano i preventivi. Tocca un servizio per modificarlo.',`<button class='btn p' data-new='catalogo'>+ Servizio</button>`)+listinoBanner()+(Object.keys(g).length?Object.entries(g).map(([c,L])=>`<div class='card'><h3>${esc(c)}</h3><div class='lst'>${L.map(p=>`<div class='lcard' data-ed='catalogo:${esc(p.id)}'><div class='lh'><b>${esc(p.nome)}</b><span class='lp'>${eur(p.prezzo)}</span></div><p>${esc(p.desc)}</p></div>`).join('')}</div></div>`).join(''):`<div class='card empty'>Il catalogo è vuoto</div>`)};
+  return head('Catalogo e listino','I servizi e i prezzi che alimentano i preventivi. Tocca un servizio per modificarlo.',`<button class='btn p' data-new='catalogo'>+ Servizio</button>`)+listinoBanner()+(Object.keys(g).length?Object.entries(g).map(([c,L])=>`<div class='card'><h3>${esc(c)}</h3><div class='lst'>${L.map(p=>`<div class='lcard' data-ed='catalogo:${esc(p.id)}'><div class='lh'><b>${esc(p.nome)}</b><span class='lp'>${eur(p.prezzo)}</span></div><p>${esc(p.desc)}</p><button type='button' class='btn ldup' data-dup='${esc(p.id)}'>Duplica</button></div>`).join('')}</div></div>`).join(''):`<div class='card empty'>Il catalogo è vuoto</div>`)};
 async function savePDF(q){toast('Preparo il PDF…');const doc=await makePDF(q);if(!doc)return;const nc=((D.clienti.find(x=>x.id===q.cliente)||{}).nome||'cliente').replace(/[^A-Za-z0-9 ._-]/g,'');try{await dlsave('Preventivo '+nc+' '+(q.data||today)+'.pdf',doc.output('blob'));toast('PDF salvato: ora invialo con WhatsApp o email')}catch(x){toast('Salvataggio del PDF non consentito qui')}}
 async function pvSave(){if(!PV.cliente){toast('Scegli il cliente');return false}if(!PV.righe.length){toast('Aggiungi almeno un servizio');return false}
   const o={...PV};delete o.isNew;o.righe=o.righe.filter(r=>r.d);if(!o.num)o.num=1+Math.max(0,...D.preventivi.map(p=>+p.num||0));PV.num=o.num;PV.isNew=false;o.sconto=+o.sconto||0;o.iva=+o.iva||0;o.acconto=+o.acconto||0;o.invitati=+o.invitati||0;
@@ -417,9 +417,9 @@ async function pvAct(t){const a=t.dataset.pv;if(!PV&&a!=='back')return;
   if(a==='del'){PV.righe.splice(+t.dataset.i,1);refresh()}
   if(a==='free'){PV.righe.push({k:'',d:'',n:'',q:1,p:0});refresh()}
   if(a==='addop'){const p=D.catalogo.find(x=>x.id==='lst_operatore');if(p)addRow(p);refresh()}
-  if(a==='pg'){const n=+t.dataset.n,L=new Set(PV.pag||[]);L.has(n)?L.delete(n):L.add(n);PV.pag=[...L].sort((x,y)=>x-y);$('pvp').innerHTML=pvPages()}
-  if(a==='pgauto'){PV.pag=pgAuto();$('pvp').innerHTML=pvPages()}
-  if(a==='pgall'){PV.pag=[...PGN];$('pvp').innerHTML=pvPages()}
+  if(a==='pg'){const n=t.dataset.n,L=new Set((PV.pag||[]).map(pagKey));L.has(n)?L.delete(n):L.add(n);PV.pag=[...L];$('pvp').innerHTML=pvPages()}
+  if(a==='pgauto'){PV.pag=pgAuto().map(pagKey);$('pvp').innerHTML=pvPages()}
+  if(a==='pgall'){PV.pag=pagList().map(p=>p.f);$('pvp').innerHTML=pvPages()}
   if(a==='pgnone'){PV.pag=[];$('pvp').innerHTML=pvPages()}
   if(a==='save')await pvSave();
   if(a==='pdf'){if(!PV.righe.length){toast('Aggiungi almeno un servizio');return}await savePDF(PV)}
@@ -464,13 +464,15 @@ async function makePDFv2(q){
 const PGN=[1,2,3,4,5,6,7,8],PGT=['Copertina','Servizio Base','Servizio Completo','Servizio Premium','Video','Specchio Magico','Stampa live','Contatti'];
 const SVC_PG={lst_base:2,lst_completo:3,lst_premium:4,lst_video:5,lst_live:5,lst_specchio:6,lst_stampa:7,lst_operatore:7};
 const pgAuto=()=>{const s=new Set([1]);PV.righe.forEach(r=>{if(SVC_PG[r.k])s.add(SVC_PG[r.k])});s.add(8);return [...s].sort((a,b)=>a-b)};
-const pvPages=()=>`<div class='thumbs'>${PGN.map(n=>{const on=(PV.pag||[]).includes(n);return `<button class='th${on?' on':''}' data-pv='pg' data-n='${n}' aria-pressed='${on}'><img src='cat-pag${n}.jpg' alt='' loading='lazy'><span>${n}. ${PGT[n-1]}</span></button>`}).join('')}</div>`;
+const pvPages=()=>{const sel=new Set((PV.pag||[]).map(pagKey));
+  return catsGet().map(c=>`${catsGet().length>1?`<p class='note' style='margin:10px 0 4px'><b>${esc(c.nome)}</b></p>`:''}<div class='thumbs'>${(c.pagine||[]).map((p,i)=>{const on=sel.has(p.f);
+    return `<button class='th${on?' on':''}' data-pv='pg' data-n='${esc(p.f)}' aria-pressed='${on}'><img src='${esc(p.f)}' alt='' loading='lazy'><span>${i+1}. ${esc(p.t||'')}</span></button>`}).join('')}</div>`).join('')};
 const catGallery=()=>`<div class='card'><h3>Catalogo visivo 2027</h3><p class='note'>Sfoglia le pagine del catalogo. Spunta quelle da allegare di default ai nuovi preventivi: nel preventivo puoi sempre cambiare la scelta.</p><div class='thumbs'>${PGN.map(n=>`<div class='th2'><button class='th' data-lb='${n}' aria-label='Apri la pagina ${n}'><img src='cat-pag${n}.jpg' alt='' loading='lazy'></button><label class='chk'><input type='checkbox' data-dp='${n}'${(D.imp.pagDef||[]).includes(n)?' checked':''}> ${n}. ${PGT[n-1]}</label></div>`).join('')}</div><p style='margin-bottom:0'><button class='btn' id='dlcat'>Scarica il catalogo in PDF</button></p></div>`;
-const _vc=V.catalogo;V.catalogo=function(){return _vc().replace("<div class='card'",catGallery()+"<div class='card'")};
+const _vc=V.catalogo;V.catalogo=function(){return _vc().replace("<div class='card'",catsCard()+"<div class='card'")};
 function lightbox(n){let o=document.getElementById('lbx');if(!o){o=document.createElement('div');o.id='lbx';o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:80;display:grid;place-items:center;padding:16px 16px 80px';o.innerHTML="<img alt='' style='max-width:100%;max-height:80vh;border-radius:10px'><div style='position:absolute;bottom:22px;display:flex;gap:10px'><button class='btn' data-x='p' aria-label='Pagina precedente'>‹</button><button class='btn' data-x='c'>Chiudi</button><button class='btn' data-x='n' aria-label='Pagina successiva'>›</button></div>";document.body.appendChild(o);o.addEventListener('click',ev=>{const x=ev.target.dataset.x;if(x==='p')lightbox(((o._n+6)%8)+1);else if(x==='n')lightbox((o._n%8)+1);else if(x==='c'||ev.target===o)o.remove()})}o._n=n;o.querySelector('img').src='cat-pag'+n+'.jpg'}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-lb]');if(t)lightbox(+t.dataset.lb);
   if(e.target.id==='dlcat'){try{const r=await fetch('Trinacria-Catalogo-2027.pdf');if(!r.ok)throw 0;await dlsave('Trinacria Catalogo 2027.pdf',await r.blob());toast('Catalogo salvato')}catch(x){toast('Download del catalogo non riuscito')}}});
-document.addEventListener('change',async e=>{const t=e.target;if(t.dataset&&t.dataset.dp){const n=+t.dataset.dp,L=new Set(D.imp.pagDef||[]);t.checked?L.add(n):L.delete(n);D.imp.pagDef=[...L].sort((a,b)=>a-b);await saveImp()}});
+document.addEventListener('change',async e=>{const t=e.target;if(t.dataset&&t.dataset.dp){const n=t.dataset.dp,L=new Set((D.imp.pagDef||[]).map(pagKey));t.checked?L.add(n):L.delete(n);D.imp.pagDef=[...L];await saveImp()}});
 const _pgc={};
 async function pgImg(n){if(_pgc[n])return _pgc[n];const r=await fetch('cat-pag'+n+'.jpg');if(!r.ok)throw 0;const b=await r.blob();const d=await new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(b)});return _pgc[n]=d}
 async function makePDF(q){
@@ -889,8 +891,12 @@ document.addEventListener('click',async e=>{
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- versione e novita ---------- */
-const VER='2.3.0';
+const VER='2.4.0';
 const NOVITA=[
+ ['2.4.0','14 dicembre 2026',[
+  'Piu cataloghi: carichi un PDF dalla sezione Catalogo, diventa pagine da allegare ai preventivi e resta scaricabile.',
+  'Nel preventivo le pagine da allegare sono divise per catalogo.',
+  'Nel catalogo pacchetti ogni voce si duplica, per creare in fretta le varianti.']],
  ['2.3.0','14 dicembre 2026',[
   'Nuova scheda Aggiornamento nelle impostazioni: carichi i file dell’aggiornamento da qui e vanno su GitHub da soli, con controllo di validita e ritorno alla versione precedente.']],
  ['2.2.0','14 dicembre 2026',[
@@ -1081,7 +1087,7 @@ async function coverImg(url,wpx,hpx){
   g.addColorStop(0,'rgba(8,10,14,0)');g.addColorStop(1,'rgba(8,10,14,0.52)');
   x.fillStyle=g;x.fillRect(0,0,wpx,hpx);
   return cv.toDataURL('image/jpeg',0.86)}
-async function catPg(n){const im=await imgLoad('cat-pag'+n+'.jpg'),cv=document.createElement('canvas');
+async function catPg(n){const im=await imgLoad(pagKey(n)),cv=document.createElement('canvas');
   cv.width=im.width;cv.height=im.height;cv.getContext('2d').drawImage(im,0,0);return cv.toDataURL('image/jpeg',0.84)}
 function gradImg(w,h){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d');
   const g=x.createLinearGradient(0,0,w*.6,h);g.addColorStop(0,'#1b2434');g.addColorStop(.55,'#121823');g.addColorStop(1,'#07090d');
@@ -1232,7 +1238,7 @@ async function makePDFv4(q){
   if(i.firma){try{const fi=await imgLoad(i.firma);let fh=21,fw=fh*fi.width/fi.height;
     if(fw>46){fw=46;fh=fw*fi.height/fi.width}
     doc.addImage(i.firma,'PNG',M+87,ys+9.5-fh,fw,fh)}catch(x){}}
-  for(const n of (q.pag||[])){try{const d=await catPg(n);doc.addPage([297,210],'landscape');doc.addImage(d,'JPEG',0,21.5,297,167,undefined,'FAST')}catch(x){}}
+  for(const n of [...new Set((q.pag||[]).map(pagKey))]){try{const d=await catPg(n);doc.addPage([297,210],'landscape');doc.addImage(d,'JPEG',0,21.5,297,167,undefined,'FAST')}catch(x){}}
   return doc}
 makePDF=makePDFv4;
 const pdfCard=()=>{const i=D.imp,cv=coverSrc(),mia=cv&&!PGN.some(n=>cv==='cat-pag'+n+'.jpg');
@@ -1373,6 +1379,121 @@ document.addEventListener('click',async e=>{
   if(e.target.id==='gh_back'){e.preventDefault();await ghIndietro();return}
   if(e.target.id==='gh_del'){e.preventDefault();delete D.imp.ghTok;await saveImp();render();toast('Token rimosso')}});
 document.head.insertAdjacentHTML('beforeend','<style>.ghlog{margin-top:10px;font-size:13px;line-height:1.7}.ghlog .ok{color:var(--ok)}.ghlog .ko{color:var(--ne)}.ghlog .eq{color:var(--mu)}.ghlog div{padding:2px 0}</style>');
+
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-dup]');if(!t)return;
+  e.preventDefault();e.stopPropagation();
+  const p=D.catalogo.find(x=>x.id===t.dataset.dup);if(!p)return;
+  const n={...p,id:'cat_'+Math.random().toString(36).slice(2,9),nome:p.nome+' (copia)'};
+  await put('catalogo',n);render();toast('Copia creata: aprila e modificala')},true);
+
+/* ---------- piu cataloghi ---------- */
+function catsGet(){
+  const L=D.imp.cataloghi;
+  if(!Array.isArray(L)||!L.length)return [{id:'c2027',nome:'Catalogo 2027',pdf:'Trinacria-Catalogo-2027.pdf',pagine:PGN.map(n=>({f:'cat-pag'+n+'.jpg',t:PGT[n-1]}))}];
+  return L}
+const pagKey=x=>typeof x==='number'?'cat-pag'+x+'.jpg':String(x||'');
+const pagList=()=>catsGet().flatMap(c=>(c.pagine||[]).map((p,i)=>({f:p.f,t:p.t||('Pagina '+(i+1)),cat:c.nome,n:i+1})));
+const pagTit=f=>{const p=pagList().find(x=>x.f===f);return p?p.t:f};
+const slugCat=s=>String(s||'catalogo').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,28)||'catalogo';
+
+let _pdfjs=null;
+async function loadPdfJs(){
+  if(_pdfjs)return _pdfjs;
+  if(!window.pdfjsLib)await new Promise((ok,ko)=>{const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=ok;
+    s.onerror=()=>ko(new Error('non riesco a scaricare il lettore di PDF'));document.head.appendChild(s)});
+  const lib=window.pdfjsLib;if(!lib)throw new Error('lettore di PDF non disponibile');
+  lib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  return _pdfjs=lib}
+async function pdfPagine(file,avanz){
+  const lib=await loadPdfJs();
+  const pdf=await lib.getDocument({data:await file.arrayBuffer()}).promise;
+  const tot=Math.min(pdf.numPages,30),out=[];
+  for(let i=1;i<=tot;i++){
+    if(avanz)avanz(i,tot);
+    const pg=await pdf.getPage(i),v1=pg.getViewport({scale:1}),sc=Math.min(2.4,1400/v1.width),v=pg.getViewport({scale:sc});
+    const cv=document.createElement('canvas');cv.width=Math.round(v.width);cv.height=Math.round(v.height);
+    await pg.render({canvasContext:cv.getContext('2d'),viewport:v}).promise;
+    out.push(cv.toDataURL('image/jpeg',0.82).split(',')[1]);
+    cv.width=cv.height=0}
+  return {pagine:out,saltate:pdf.numPages-tot}}
+let CATMSG=[];
+const catLog=(h,cls)=>{CATMSG.push(`<div class="${cls||''}">${h}</div>`);const el=$('cat_log');if(el)el.innerHTML=CATMSG.join('')};
+async function catCarica(){
+  const nome=($('cat_nome').value||'').trim(),f=($('cat_pdf').files||[])[0];
+  CATMSG=[];const el=$('cat_log');if(el)el.innerHTML='';
+  const repo=D.imp.ghRepo||ghRepo(),tok=D.imp.ghTok||'';
+  if(!nome){catLog('Dai un nome al catalogo.','ko');return}
+  if(!f){catLog('Scegli il file PDF del catalogo.','ko');return}
+  if(!tok||!/^[\w.-]+\/[\w.-]+$/.test(repo)){catLog('Prima imposta il token di GitHub, nelle impostazioni, scheda Aggiornamento del gestionale.','ko');return}
+  if(catsGet().some(c=>c.nome.toLowerCase()===nome.toLowerCase())){catLog('Hai gia un catalogo con questo nome.','ko');return}
+  const b=$('cat_up');if(b){b.disabled=true;b.textContent='Lavoro…'}
+  try{
+    catLog('Leggo il PDF…');
+    const {pagine,saltate}=await pdfPagine(f,(i,t)=>{const l=$('cat_prog');if(l)l.textContent='Pagina '+i+' di '+t});
+    if(!pagine.length)throw new Error('il PDF non ha pagine leggibili');
+    if(saltate>0)catLog('Il PDF ha piu di 30 pagine: carico le prime 30.','eq');
+    const sg=slugCat(nome),base='cat-'+sg,ora=Date.now().toString(36).slice(-4);
+    const pre=catsGet().some(c=>(c.pagine||[]).some(p=>p.f.startsWith(base+'-p')))?base+'-'+ora:base;
+    const voci=[];
+    for(let i=0;i<pagine.length;i++){
+      const nf=pre+'-p'+(i+1)+'.jpg';
+      const cur=await ghGet(repo,tok,nf);
+      await ghPut(repo,tok,nf,pagine[i],cur&&cur.sha,'Catalogo '+nome+', pagina '+(i+1));
+      voci.push({f:nf,t:'Pagina '+(i+1)});
+      catLog(`Pagina ${i+1} caricata.`,'ok');
+      const l=$('cat_prog');if(l)l.textContent='Caricata '+(i+1)+' di '+pagine.length}
+    const nfPdf=pre+'.pdf',curP=await ghGet(repo,tok,nfPdf);
+    await ghPut(repo,tok,nfPdf,b64buf(await f.arrayBuffer()),curP&&curP.sha,'Catalogo '+nome+', PDF');
+    catLog('PDF caricato.','ok');
+    D.imp.cataloghi=[...catsGet(),{id:'k'+ora,nome,pdf:nfPdf,pagine:voci}];
+    await saveImp();render();
+    toast('Catalogo aggiunto');
+  }catch(e){console.error(e);catLog('Non ha funzionato: '+esc(e.message||'errore')+'.','ko')}
+  finally{const bb=$('cat_up');if(bb){bb.disabled=false;bb.textContent='Aggiungi il catalogo'}}}
+async function catRinomina(id){
+  const L=catsGet(),c=L.find(x=>x.id===id);if(!c)return;
+  const n=prompt('Nuovo nome del catalogo:',c.nome);if(n===null)return;
+  const nn=n.trim();if(!nn)return;
+  D.imp.cataloghi=L.map(x=>x.id===id?{...x,nome:nn}:x);await saveImp();render();toast('Catalogo rinominato')}
+async function catTogli(id,btn){
+  if(btn&&!btn.dataset.ok){btn.dataset.ok='1';const o=btn.textContent;btn.textContent='Tocca per confermare';btn.classList.add('ko');
+    setTimeout(()=>{if(btn.isConnected&&btn.dataset.ok){delete btn.dataset.ok;btn.textContent=o;btn.classList.remove('ko')}},4000);return}
+  const L=catsGet(),c=L.find(x=>x.id===id);if(!c)return;
+  const vie=new Set((c.pagine||[]).map(p=>p.f));
+  D.imp.pagDef=(D.imp.pagDef||[]).map(pagKey).filter(f=>!vie.has(f));
+  D.imp.cataloghi=L.filter(x=>x.id!==id);
+  await saveImp();render();toast('Catalogo tolto dall’elenco')}
+const catsCard=()=>{const L=catsGet(),tok=!!D.imp.ghTok;
+  return `<div class="card"><h3>I tuoi cataloghi</h3><p class='note'>Ogni catalogo diventa una serie di pagine da allegare ai preventivi. Spunta quelle da mettere di default nei preventivi nuovi.</p>
+  ${L.map(c=>`<div class="catbox"><div class="cathd"><b>${esc(c.nome)}</b><span class="note">${(c.pagine||[]).length} pagine</span>
+    <span class="catact">${c.pdf?`<button type="button" class="btn" data-dlcat="${esc(c.pdf)}">Scarica il PDF</button>`:''}
+    <button type="button" class="btn" data-catren="${esc(c.id)}">Rinomina</button>
+    ${L.length>1?`<button type="button" class="btn" data-catdel="${esc(c.id)}">Togli</button>`:''}</span></div>
+    <div class='thumbs'>${(c.pagine||[]).map((p,i)=>`<div class='th2'><button class='th' data-lb='${esc(p.f)}' aria-label='Apri ${esc(p.t||('pagina '+(i+1)))}'><img src='${esc(p.f)}' alt='' loading='lazy'></button><label class='chk'><input type='checkbox' data-dp='${esc(p.f)}'${(D.imp.pagDef||[]).map(pagKey).includes(p.f)?' checked':''}> ${i+1}. ${esc(p.t||'')}</label></div>`).join('')}</div></div>`).join('')}
+  <h3 style="margin-top:22px">Aggiungi un catalogo</h3>
+  ${tok?`<p class='note'>Scegli il PDF: lo trasformo in pagine e lo carico sul sito da solo. Fino a 30 pagine.</p>
+  <div class="form2"><label>Nome<input id="cat_nome" placeholder="Es. Matrimoni 2027"></label><label>File PDF<input type="file" id="cat_pdf" accept="application/pdf"></label></div>
+  <p><button class="btn p" id="cat_up">Aggiungi il catalogo</button> <span class="note" id="cat_prog"></span></p><div id="cat_log" class="ghlog">${CATMSG.join('')}</div>`
+  :`<p class='note'>Per aggiungere cataloghi serve il token di GitHub: impostalo in Impostazioni, scheda «Aggiornamento del gestionale».</p>`}
+  </div>`};
+document.addEventListener('click',async e=>{
+  const r=e.target.closest('[data-catren]'),d=e.target.closest('[data-catdel]'),p=e.target.closest('[data-dlcat]');
+  if(r){e.preventDefault();catRinomina(r.dataset.catren);return}
+  if(d){e.preventDefault();catTogli(d.dataset.catdel,d);return}
+  if(p){e.preventDefault();try{const rr=await fetch(p.dataset.dlcat);if(!rr.ok)throw 0;await dlsave(p.dataset.dlcat.split('/').pop(),await rr.blob())}catch(x){toast('PDF non trovato sul sito')}return}
+  if(e.target.id==='cat_up'){e.preventDefault();await catCarica()}});
+document.head.insertAdjacentHTML('beforeend','<style>'+`
+.catbox{border-top:1px solid var(--ln);padding-top:14px;margin-top:14px}
+.catbox:first-of-type{border-top:0;padding-top:0}
+.cathd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.cathd b{font-size:16px}
+.catact{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.lcard{position:relative}
+.lcard .ldup{position:absolute;right:10px;bottom:10px;min-height:30px;padding:0 10px;font-size:12px;opacity:0;transition:opacity .15s}
+.lcard:hover .ldup,.lcard:focus-within .ldup{opacity:1}
+@media(hover:none){.lcard .ldup{opacity:1;position:static;margin-top:8px}}
+`+'</style>');
 
 /* ---------- accesso ---------- */
 async function boot(){
