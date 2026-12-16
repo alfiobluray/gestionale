@@ -21,7 +21,9 @@ let DB=null,ME=null,ST='locale';
 const SB=window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 const STL={online:'Archivio online attivo',locale:'Solo su questo dispositivo',sync:'Sincronizzo…',err:'Errore di sincronizzazione'};
 const setST=s=>{ST=s;for(const id of ['st','st2']){const el=$(id);if(el){el.textContent=STL[s];el.dataset.s=s}}};
-async function run(fn){if(!DB)return;try{setST('sync');await fn();setST('online')}catch(e){console.error(e);setST('err')}}
+async function run(fn){if(!DB){toast('Archivio online non attivo: la modifica resta solo su questo dispositivo');return}
+  try{setST('sync');await fn();setST('online')}catch(e){console.error(e);setST('err');
+    toast('Non sono riuscito a salvare online: ricarica la pagina e controlla')}}
 const rec=(c,o)=>({user_id:ME,coll:c,id:String(o.id),data:o,updated_at:new Date().toISOString()});
 const up=async rows=>{const {error}=await SB.from('records').upsert(rows,{onConflict:'user_id,coll,id'});if(error)throw error};
 async function put(c,o){const i=D[c].findIndex(x=>x.id===o.id);if(i<0)D[c].push(o);else D[c][i]=o;cache();await run(()=>up([rec(c,o)]))}
@@ -198,7 +200,7 @@ staff(){return head('Staff','Collaboratori e compensi a evento.',`<button class=
 cassa(){const L=D.movimenti.filter(m=>!filt.mese||m.data.startsWith(filt.mese)).filter(m=>(m.desc+m.cat).toLowerCase().includes(filt.q.toLowerCase())).filter(m=>!filt.cat||m.cat===filt.cat).sort((a,b)=>b.data.localeCompare(a.data));
   const en=L.filter(m=>m.tipo==='Entrata').reduce((a,m)=>a+ +m.importo,0),us=L.filter(m=>m.tipo==='Uscita').reduce((a,m)=>a+ +m.importo,0);
   const bc={};L.filter(m=>m.tipo==='Uscita').forEach(m=>bc[m.cat]=(bc[m.cat]||0)+ +m.importo);const mx=Math.max(1,...Object.values(bc));
-  return doppCard()+head('Flussi di cassa','Ogni entrata e uscita; collega gli incassi agli eventi per vedere i residui.',`<span class="tools" style="margin:0"><button class="btn" data-new="movimenti" data-tipo="Uscita">− Uscita</button><button class="btn p" data-new="movimenti" data-tipo="Entrata">+ Entrata</button></span>`)+
+  return sovraCard()+doppCard()+head('Flussi di cassa','Ogni entrata e uscita; collega gli incassi agli eventi per vedere i residui.',`<span class="tools" style="margin:0"><button class="btn" data-new="movimenti" data-tipo="Uscita">− Uscita</button><button class="btn p" data-new="movimenti" data-tipo="Entrata">+ Entrata</button></span>`)+
   `<div class="tools"><input type="month" id="mese" value="${esc(filt.mese)}" aria-label="Mese"><button class="btn" id="tutti">Tutti i mesi</button><input id="q" placeholder="Cerca…" value="${esc(filt.q)}"><button class="btn" id="csv">Scarica CSV</button><select id="fcat" aria-label="Categoria"><option value="">Tutte le categorie</option>${[...new Set(D.movimenti.map(m=>m.cat))].sort().map(c=>`<option value="${esc(c)}"${filt.cat===c?' selected':''}>${esc(c)}</option>`).join('')}</select></div>
   <div class="kpis"><div class="kpi"><span>Entrate</span><b class="pos">${eur(en)}</b></div><div class="kpi"><span>Uscite</span><b class="neg">${eur(us)}</b></div><div class="kpi hero"><span>Risultato</span><b>${eur(en-us)}</b></div></div>
   <div class="g2"><div class="card">${L.length?`<table class="stack"><thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th>Metodo</th><th class="n">Importo</th></tr></thead><tbody>${L.map(m=>`<tr class="cl" data-ed="movimenti:${m.id}"><td>${fd(m.data)}</td><td>${esc(String(m.desc||'').replace(/\s+/g,' ').slice(0,90))}${m.evento?`<br><span class="note">${nm('eventi',m.evento,'titolo')}</span>`:''}</td><td>${esc(m.cat)}</td><td>${esc(m.metodo)}</td><td class="n ${m.tipo==='Entrata'?'pos':'neg'}">${m.tipo==='Entrata'?'+':'−'}${eur(m.importo)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nessun movimento nel periodo</div>'}</div>
@@ -907,8 +909,12 @@ document.addEventListener('click',async e=>{
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- versione e novita ---------- */
-const VER='2.9.1';
+const VER='2.9.2';
 const NOVITA=[
+ ['2.9.2','17 dicembre 2026',[
+  'Il controllo dei doppioni trova anche le copie con date diverse, e mostra a quale evento appartengono.',
+  'Nuovo elenco degli eventi incassati piu del loro prezzo: li dove il mese si gonfia.',
+  'Se un salvataggio online non riesce te lo dico subito, cosi una cancellazione non torna indietro alla ricarica.']],
  ['2.9.1','17 dicembre 2026',[
   'Tolto il secondo pulsante «Registra incasso» nella scheda evento, che creava movimenti doppi.',
   'In Cassa c’e il controllo dei doppioni: trova i movimenti registrati due volte e ti fa togliere le copie.']],
@@ -1761,7 +1767,8 @@ document.head.insertAdjacentHTML('beforeend','<style>'+`
 
 /* ---------- doppioni in cassa ---------- */
 let DOPP=null;
-const dKey=m=>[m.tipo,r2(m.importo),String(m.data||''),m.evento||('~'+String(m.desc||'').trim().toLowerCase())].join('|');
+const dKey=m=>m.evento?[m.tipo,r2(m.importo),'ev:'+m.evento].join('|')
+  :[m.tipo,r2(m.importo),String(m.data||''),String(m.desc||'').trim().toLowerCase()].join('|');
 function trovaDoppioni(){
   const g={};
   for(const m of D.movimenti){const k=dKey(m);(g[k]=g[k]||[]).push(m)}
@@ -1775,12 +1782,19 @@ async function togliDoppioni(tutti){
     await del('movimenti',m.id);n++}
   DOPP=trovaDoppioni();render();
   toast(n?n+' movimenti doppi eliminati':'Nessun movimento selezionato')}
+const sovraList=()=>D.eventi.filter(e=>e.stato!=='Annullato'&&(+e.prezzo||0)>0&&r2(pagato(e.id)-(+e.prezzo||0))>0.004)
+  .map(e=>({e,extra:r2(pagato(e.id)-(+e.prezzo||0))}))
+  .sort((a,b)=>b.extra-a.extra);
+const sovraCard=()=>{const L=sovraList();if(!L.length)return '';
+  const tot=r2(L.reduce((a,x)=>a+x.extra,0));
+  return `<div class="card"><h3>Eventi incassati piu del dovuto</h3><p class='note'>Qui gli incassi registrati superano il prezzo dell’evento, per ${eur(tot)} in tutto. Di solito vuol dire che lo stesso pagamento e stato registrato due volte, anche in giorni diversi. Apri l’evento e togli l’incasso di troppo dal riquadro «Incassi e saldo».</p>
+  ${L.map(({e,extra})=>`<div class="accr"><span class="dt">${dmy(e.data)}</span><span>${esc(e.titolo||'')}</span><span class="im">${eur(pagato(e.id))} su ${eur(e.prezzo)}</span><span class="tag ac">+ ${eur(extra)}</span><button class="btn" data-ed="${esc(e.id)}" data-c="eventi">Apri</button></div>`).join('')}</div>`};
 const doppCard=()=>{
-  if(DOPP===null)return `<div class="card"><h3>Controllo dei doppioni</h3><p class='note'>Cerca movimenti registrati due volte: stessa data, stesso importo, stesso tipo e stesso evento o stessa descrizione.</p><p><button class="btn" id="dopp_go">Cerca i doppioni</button></p></div>`;
+  if(DOPP===null)return `<div class="card"><h3>Controllo dei doppioni</h3><p class='note'>Cerca movimenti registrati due volte: stesso importo e stesso evento, anche in date diverse, oppure stesso importo, stessa data e stessa descrizione quando l’evento non c’e.</p><p><button class="btn" id="dopp_go">Cerca i doppioni</button></p></div>`;
   if(!DOPP.length)return `<div class="card"><h3>Controllo dei doppioni</h3><p class='note'>Nessun doppione trovato: ogni movimento compare una volta sola.</p><p><button class="btn" id="dopp_go">Controlla di nuovo</button></p></div>`;
   const extra=DOPP.reduce((a,L)=>a+L.length-1,0),tot=r2(DOPP.reduce((a,L)=>a+L.slice(1).reduce((x,m)=>x+(+m.importo||0),0),0));
   return `<div class="card"><h3>Doppioni trovati</h3><p class='note'>${DOPP.length} gruppi, ${extra} movimenti in piu per ${eur(tot)}. Del primo di ogni gruppo non si tocca niente: spunta le copie da togliere.</p>
-  ${DOPP.map(L=>`<div class="dgrp">${L.map((m,i)=>`<div class="accr"><span class="dt">${dmy(m.data)}</span><span>${esc(m.cat||'')}${m.desc?' \u00b7 '+esc(String(m.desc).slice(0,48)):''}</span><span class="im ${m.tipo==='Uscita'?'neg':''}">${m.tipo==='Uscita'?'- ':''}${eur(m.importo)}</span>${i?`<label class='chk'><input type='checkbox' data-dsel='${esc(m.id)}' checked> copia</label>`:`<span class='tag ok'>tengo</span>`}</div>`).join('')}</div>`).join('')}
+  ${DOPP.map(L=>`<div class="dgrp">${L.map((m,i)=>`<div class="accr"><span class="dt">${dmy(m.data)}</span><span>${esc(m.cat||'')}${m.evento?' \u00b7 '+nm('eventi',m.evento,'titolo'):(m.desc?' \u00b7 '+esc(String(m.desc).slice(0,48)):'')}</span><span class="im ${m.tipo==='Uscita'?'neg':''}">${m.tipo==='Uscita'?'- ':''}${eur(m.importo)}</span>${i?`<label class='chk'><input type='checkbox' data-dsel='${esc(m.id)}' checked> copia</label>`:`<span class='tag ok'>tengo</span>`}</div>`).join('')}</div>`).join('')}
   <p style="margin-top:14px"><button class="btn p" id="dopp_del">Elimina le copie spuntate</button> <button class="btn" id="dopp_go">Ricontrolla</button></p></div>`};
 document.addEventListener('click',async e=>{
   if(e.target.id==='dopp_go'){e.preventDefault();DOPP=trovaDoppioni();render();
