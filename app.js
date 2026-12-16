@@ -163,7 +163,7 @@ dashboard(){
   D.eventi.filter(e=>e.data>=today&&e.stato!=='Annullato').forEach(e=>(e.team||[]).forEach(m=>{const s=D.staff.find(x=>x.id===m.s)||{};if(m.stato==='Non disponibile')al.push(['Staff non disponibile',esc(s.nome)+' · '+esc(e.titolo)+' ('+fd(e.data)+')','eventi:'+e.id]);else if(m.stato==='Inviato'&&e.data<=add(3))al.push(['In attesa di risposta',esc(s.nome)+' · '+esc(e.titolo)+' ('+fd(e.data)+')','eventi:'+e.id])}));
   return head('Cruscotto','Situazione di oggi, '+fd(today)+'.',`<button class="btn" id="occhio" aria-label="${occhio()?'Mostra':'Nascondi'} gli importi" title="${occhio()?'Mostra':'Nascondi'} gli importi">${SVGEYE(!occhio())}</button> <button class="btn p" data-new="eventi">+ Nuovo evento</button>`)+
   (al.length?`<div class="alerts">${al.slice(0,6).map(([a,b,k])=>`<div class="al" data-ed="${k}"><b>${a}</b>${b}</div>`).join('')}</div>`:'')+
-  `<div class="kpis"><div class="kpi hero"><span>Saldo cassa netto</span><b>${eur(saldo)}</b><small>entrate meno uscite, dall’inizio</small></div><div class="kpi"><span>Fatturato lordo ${esc(yy)}</span><b class="pos">${eur(lordo)}</b><small>spese dell’anno <i class="eu">${eur(speseY)}</i></small></div><div class="kpi"><span>Entrate del mese</span><b class="pos">${eur(en)}</b>${dl(en,sumM(pmKey(),'Entrata'))}</div><div class="kpi"><span>Uscite del mese</span><b class="neg">${eur(us)}</b></div><div class="kpi"><span>Da incassare</span><b>${eur(daInc)}</b></div></div>
+  `<div class="kpis"><div class="kpi hero"><span>Saldo cassa netto</span><b>${eur(saldo)}</b><small>entrate meno uscite, dall’inizio</small></div><div class="kpi"><span>Fatturato lordo ${esc(yy)}</span><b class="pos">${eur(lordo)}</b><small>meno spese <i class="eu">${eur(speseY)}</i>, netto <i class="eu">${eur(r2(lordo-speseY))}</i></small></div><div class="kpi"><span>Entrate del mese</span><b class="pos">${eur(en)}</b>${dl(en,sumM(pmKey(),'Entrata'))}</div><div class="kpi"><span>Uscite del mese</span><b class="neg">${eur(us)}</b></div><div class="kpi"><span>Da incassare</span><b>${eur(daInc)}</b></div>${daPagareStaff()?`<div class="kpi"><span>Da pagare allo staff</span><b class="neg">${eur(daPagareStaff())}</b><small>compensi non ancora registrati come uscita</small></div>`:''}</div>
   <div class="g2"><div class="card"><div class="chh"><h3>Ultimi 12 mesi</h3><select id="dashv" class="btn">${DASHV.map(([v,n])=>`<option value="${v}"${getDashV()===v?' selected':''}>${n}</option>`).join('')}</select></div><div class="legend" id="chleg"></div><div class="fig"><svg id="ch"></svg></div><div class="msal">${monthly().map(d=>`<div><span>${d.lab}</span><b class="${d.s<0?'neg':d.s>0?'pos':''}">${eur(d.s)}</b></div>`).join('')}</div></div>
   <div class="card"><h3>Prossimi servizi</h3>${prox.length?`<table><tbody>${prox.map(e=>`<tr class="cl" data-ed="eventi:${e.id}"><td style="white-space:nowrap">${fd(e.data)}</td><td>${esc(e.titolo)}<br><span class="note">${esc(e.location)}</span></td><td>${tag(e.stato)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nessun servizio in arrivo</div>'}</div></div>
   <div class="card"><h3>Incassi ${today.slice(0,4)} per categoria</h3>${catBars(today.slice(0,4))}</div>
@@ -552,7 +552,7 @@ function tmMsgOld(ev,m){const s=D.staff.find(x=>x.id===m.s)||{},n=String(s.nome|
   return ['Ciao '+cap+',','ordine di lavoro: '+ev.titolo,'','Data: '+fd(ev.data)+(ev.ora?' alle '+ev.ora:''),...(ev.location?['Luogo: '+ev.location]:[]),'Mansione: '+m.task,...(m.note?['Note: '+m.note]:[]),'','Rispondi OK per confermare che hai letto e ci sei, oppure NO se non sei disponibile.','',D.imp.nome||''].join(NL)}
 const tmLinkOld2=(ev,m)=>'https://wa.me/'+phoneWA((D.staff.find(x=>x.id===m.s)||{}).tel)+'?text='+encodeURIComponent(tmMsg(ev,m));
 function teamHTML(eid){const ev=D.eventi.find(x=>x.id===eid),T=ev.team||[],avail=D.staff.filter(s=>!T.some(m=>m.s===s.id));
-  return `<h4 class='gh' style='margin:6px 0 8px'>Staff e ordine di lavoro</h4>`+(T.length?T.map(m=>{const s=D.staff.find(x=>x.id===m.s)||{nome:'?'};return `<div class='trow'><div class='tr1'><b>${esc(s.nome)}</b><span class='tag ${TSC[m.stato]||''}'>${esc(m.stato)}</span><button type='button' class='btn' data-tx='${esc(m.s)}' aria-label='Rimuovi'>×</button></div><div class='tr2'><select data-tk='${esc(m.s)}' aria-label='Mansione'>${MANS.map(x=>`<option${m.task===x?' selected':''}>${x}</option>`).join('')}</select><textarea data-tn='${esc(m.s)}' rows='2' placeholder='Istruzioni per l’operatore: ritrovo, abito, attrezzatura…' aria-label='Istruzioni'>${esc(m.note)}</textarea></div><textarea data-tsv='${esc(m.s)}' rows='3' placeholder='Servizi o compiti per lui, uno per riga' aria-label='Servizi'>${esc(m.serv!==undefined?m.serv:(ev.servizi||''))}</textarea><details><summary class='note' style='cursor:pointer;min-height:32px'>Testo del messaggio WhatsApp</summary><textarea data-tmg='${esc(m.s)}' rows='10' style='width:100%;margin-top:6px'>${esc(m.msg||tmMsg(ev,m))}</textarea><button type='button' class='btn' data-tr='${esc(m.s)}' style='margin-top:6px'>Ripristina testo</button></details><div class='tr3'><a class='btn p' data-tw='${esc(m.s)}' href='${esc(tmLink(ev,m))}' target='_blank' rel='noopener'>Invia su WhatsApp</a><span class='seg'>${['Ha letto','Presente','Non disponibile'].map(x=>`<button type='button' data-tst='${esc(m.s)}|${x}' class='${m.stato===x?'on':''}'>${({'Presente':'Sì, ci sono','Non disponibile':'No, non ci sono'})[x]||x}</button>`).join('')}</span></div><div class='tr3'><button type='button' class='btn' data-tv='${esc(m.s)}'>Anteprima</button><button type='button' class='btn' data-tp='${esc(m.s)}'>PDF</button><button type='button' class='btn' data-ti='${esc(m.s)}'>Invito calendario</button></div>${(D.staff.find(x=>x.id===m.s)||{}).tel?'':`<p class='note' style='margin:0'>Manca il telefono: su WhatsApp sceglierai tu il contatto.</p>`}</div>`}).join(''):`<p class='note'>Nessuno assegnato.</p>`)+(avail.length?`<select data-ta aria-label='Aggiungi collaboratore' class='btn'><option value=''>+ Aggiungi collaboratore</option>${avail.map(s=>`<option value='${esc(s.id)}'>${esc(s.nome)} · ${esc(s.ruolo||'')}</option>`).join('')}</select>`:'')+(T.length?`<p class='note'>Il messaggio contiene il link all’ordine. Quando il collaboratore lo apre lo stato diventa «Ha letto», e quando risponde «Sì, ci sono» o «No, non ci sono» si aggiorna da solo (entro un minuto). I pulsanti qui sopra servono solo per correggere a mano.</p>`:'')}
+  return `<h4 class='gh' style='margin:6px 0 8px'>Staff e ordine di lavoro</h4>`+(T.length?T.map(m=>{const s=D.staff.find(x=>x.id===m.s)||{nome:'?'};return `<div class='trow'><div class='tr1'><b>${esc(s.nome)}</b><span class='tag ${TSC[m.stato]||''}'>${esc(m.stato)}</span><button type='button' class='btn' data-tx='${esc(m.s)}' aria-label='Rimuovi'>×</button></div><div class='tr2'><select data-tk='${esc(m.s)}' aria-label='Mansione'>${MANS.map(x=>`<option${m.task===x?' selected':''}>${x}</option>`).join('')}</select><textarea data-tn='${esc(m.s)}' rows='2' placeholder='Istruzioni per l’operatore: ritrovo, abito, attrezzatura…' aria-label='Istruzioni'>${esc(m.note)}</textarea></div><textarea data-tsv='${esc(m.s)}' rows='3' placeholder='Servizi o compiti per lui, uno per riga' aria-label='Servizi'>${esc(m.serv!==undefined?m.serv:(ev.servizi||''))}</textarea><details><summary class='note' style='cursor:pointer;min-height:32px'>Testo del messaggio WhatsApp</summary><textarea data-tmg='${esc(m.s)}' rows='10' style='width:100%;margin-top:6px'>${esc(m.msg||tmMsg(ev,m))}</textarea><button type='button' class='btn' data-tr='${esc(m.s)}' style='margin-top:6px'>Ripristina testo</button></details><div class='tr3'><a class='btn p' data-tw='${esc(m.s)}' href='${esc(tmLink(ev,m))}' target='_blank' rel='noopener'>Invia su WhatsApp</a><span class='seg'>${['Ha letto','Presente','Non disponibile'].map(x=>`<button type='button' data-tst='${esc(m.s)}|${x}' class='${m.stato===x?'on':''}'>${({'Presente':'Sì, ci sono','Non disponibile':'No, non ci sono'})[x]||x}</button>`).join('')}</span></div>${compRow(ev,m)}<div class='tr3'><button type='button' class='btn' data-tv='${esc(m.s)}'>Anteprima</button><button type='button' class='btn' data-tp='${esc(m.s)}'>PDF</button><button type='button' class='btn' data-ti='${esc(m.s)}'>Invito calendario</button></div>${(D.staff.find(x=>x.id===m.s)||{}).tel?'':`<p class='note' style='margin:0'>Manca il telefono: su WhatsApp sceglierai tu il contatto.</p>`}</div>`}).join(''):`<p class='note'>Nessuno assegnato.</p>`)+(avail.length?`<select data-ta aria-label='Aggiungi collaboratore' class='btn'><option value=''>+ Aggiungi collaboratore</option>${avail.map(s=>`<option value='${esc(s.id)}'>${esc(s.nome)} · ${esc(s.ruolo||'')}</option>`).join('')}</select>`:'')+(T.length?`<p class='note'>Il messaggio contiene il link all’ordine. Quando il collaboratore lo apre lo stato diventa «Ha letto», e quando risponde «Sì, ci sono» o «No, non ci sono» si aggiorna da solo (entro un minuto). I pulsanti qui sopra servono solo per correggere a mano.</p>`:'')}
 function teamInit(id){const b=$('dbody');if(!id){b.insertAdjacentHTML('beforeend',"<p class='note w'>Salva l’evento per assegnare lo staff e inviare l’ordine di lavoro.</p>");return}b.insertAdjacentHTML('beforeend',"<div class='w' id='tmb'>"+teamHTML(id)+'</div>')}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-tx],[data-tst],[data-tw]');if(!t||!cur||cur.c!=='eventi'||!cur.id)return;const ev=D.eventi.find(x=>x.id===cur.id);if(!ev)return;
   const again=()=>{const b=$('tmb');if(b)b.innerHTML=teamHTML(ev.id)};
@@ -856,7 +856,7 @@ V.acconti=function(){
     const wa=accWa(o,accMsg(o));
     return `<div class="card"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:200px"><h3>${esc(o.e.titolo)}</h3><p class="note" style="margin:4px 0 0">${cl.nome?esc(cl.nome)+' &middot; ':''}${o.e.data?`<span class="${late?'late':''}">${fd(o.e.data)}</span>`:'senza data'} ${tag(o.e.stato)}</p></div></div>
     <div class="accb"><i style="width:${pc}%"></i></div>
-    <div class="accn"><div><span>Totale</span><b>${eur(o.tot)}</b></div><div><span>Incassato</span><b>${eur(o.pg)}</b></div><div><span>Residuo</span><b class="${o.res>0.004?'late':''}">${eur(o.res)}</b></div><div><span>Pagato</span><b>${pc}%</b></div></div>
+    <div class="accn"><div><span>Totale</span><b>${eur(o.tot)}</b></div><div><span>Incassato</span><b>${eur(o.pg)}</b></div><div><span>Residuo</span><b class="${o.res>0.004?'late':''}">${eur(o.res)}</b></div><div><span>Pagato</span><b>${pc}%</b></div>${compEv(o.e.id)?`<div><span>Compensi staff</span><b>- ${eur(compEv(o.e.id))}</b></div><div><span>Netto tuo</span><b>${eur(nettoEv(o.e.id))}</b></div>`:''}</div>
     ${o.res<-0.004?`<p class="incw">Incassato ${eur(o.pg)} contro un totale di ${eur(o.tot)}: ${eur(-o.res)} di troppo. Togli l’incasso sbagliato qui sotto oppure <button type="button" class="btn" data-inc="fix" data-e="${esc(o.e.id)}">porta il totale a ${eur(o.pg)}</button>.</p>`:''}
     ${L2.length?L2.map(m=>{const w=accWa(o,accRic(o,m));return `<div class="accr"><span class="dt">${dmy(m.data)}</span><span>${esc(m.cat||'Acconto')}${m.metodo&&m.metodo!=='Non indicato'?' &middot; '+esc(m.metodo):''}</span><span class="im">${eur(m.importo)}</span><button type="button" class="btn" data-ed="movimenti:${esc(m.id)}">Modifica</button><button type="button" class="btn" data-inc="del" data-m="${esc(m.id)}" data-e="${esc(o.e.id)}">Elimina</button>${w?`<a class="btn" href="${esc(w)}" target="_blank" rel="noopener">Ricevuta</a>`:''}</div>`}).join(''):'<div class="accr"><span class="dt">Nessun acconto registrato</span></div>'}
     <div class="acca"><button type="button" class="btn p" data-ac="add" data-e="${esc(o.e.id)}">+ Registra acconto</button>${o.res>0.004?(wa?`<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Promemoria WhatsApp</a>`:'')+`<button type="button" class="btn" data-ac="copy" data-e="${esc(o.e.id)}">Copia testo</button>`:''}<button type="button" class="btn" data-ed="eventi:${esc(o.e.id)}">Apri evento</button></div>${o.res>0.004&&!wa?'<p class="note" style="margin:8px 0 0">Per il promemoria su WhatsApp aggiungi il telefono del cliente.</p>':''}</div>`}).join('')
@@ -897,8 +897,12 @@ document.addEventListener('click',async e=>{
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- versione e novita ---------- */
-const VER='2.7.0';
+const VER='2.8.0';
 const NOVITA=[
+ ['2.8.0','16 dicembre 2026',[
+  'Compenso per ogni collaboratore dell’evento, con un tocco lo registri come uscita e scala dal saldo.',
+  'Nella scheda dell’evento e negli acconti compaiono Compensi staff e Netto tuo.',
+  'Nel cruscotto il fatturato mostra anche il netto dell’anno, e c’e il riquadro Da pagare allo staff.']],
  ['2.7.0','14 dicembre 2026',[
   'Ogni evento puo avere il suo colore nel calendario, scelto nella sua scheda; se non lo scegli prende quello del cliente.']],
  ['2.6.0','14 dicembre 2026',[
@@ -1626,14 +1630,16 @@ const METODI=['Bonifico','Contanti','Carta','Satispay','PayPal','Assegno','Altro
 function incHTML(eid){
   const ev=D.eventi.find(x=>x.id===eid);if(!ev)return '';
   const tot=r2(ev.prezzo),L=accDi(eid),pg=r2(L.reduce((a,m)=>a+(+m.importo||0),0)),res=r2(tot-pg);
+  const cmp=compEv(eid),netto=r2(tot-cmp),usc=D.movimenti.filter(m=>m.evento===eid&&m.tipo==='Uscita');
   const avviso=res<-0.004?`<p class="incw">Hai registrato ${eur(pg)} ma il totale dell’evento è ${eur(tot)}: ci sono ${eur(-res)} di troppo. Togli un incasso sbagliato qui sotto, oppure <button type="button" class="btn" data-inc="fix" data-e="${esc(eid)}">porta il totale a ${eur(pg)}</button>.</p>`
     :(tot<=0?`<p class="note">Questo evento non ha un prezzo: scrivilo nel campo Prezzo qui sopra e salva, così il residuo viene calcolato.</p>`:'');
   const pc=tot>0?Math.max(0,Math.min(100,pg/tot*100)):0;
   return `<b>Incassi e saldo</b><div class="bar" style="margin:8px 0"><i style="width:${pc}%"></i></div>
-  <div class="accn" style="margin-top:0"><div><span>Totale</span><b>${eur(tot)}</b></div><div><span>Incassato</span><b>${eur(pg)}</b></div><div><span>Residuo</span><b class="${res>0.004?'late':''}">${eur(res)}</b></div></div>
+  <div class="accn" style="margin-top:0"><div><span>Totale</span><b>${eur(tot)}</b></div><div><span>Incassato</span><b>${eur(pg)}</b></div><div><span>Residuo</span><b class="${res>0.004?'late':''}">${eur(res)}</b></div>${cmp?`<div><span>Compensi staff</span><b>- ${eur(cmp)}</b></div><div><span>Netto tuo</span><b>${eur(netto)}</b></div>`:''}</div>
   ${avviso}
   ${L.length?L.map(m=>`<div class="accr"><span class="dt">${dmy(m.data)}</span><span>${esc(m.cat||'Acconto')}${m.metodo&&m.metodo!=='Non indicato'?' · '+esc(m.metodo):''}</span><span class="im">${eur(m.importo)}</span><button type="button" class="btn" data-inc="del" data-m="${esc(m.id)}" data-e="${esc(eid)}">Elimina</button></div>`).join('')
     :'<p class="note" style="margin:8px 0 0">Nessun incasso registrato.</p>'}
+  ${usc.map(m=>`<div class="accr"><span class="dt">${dmy(m.data)}</span><span>${esc(m.cat||'Uscita')}${m.desc?' \u00b7 '+esc(String(m.desc).split('\u00b7')[0].trim()):''}</span><span class="im neg">- ${eur(m.importo)}</span><button type="button" class="btn" data-inc="del" data-m="${esc(m.id)}" data-e="${esc(eid)}">Elimina</button></div>`).join('')}
   <div class="incadd"><input type="number" step="0.01" inputmode="decimal" id="inc_imp" placeholder="Importo" value="${res>0.004?res:''}">
   <input type="date" id="inc_data" value="${today}">
   <select id="inc_met">${METODI.map(m=>`<option${m==='Bonifico'?' selected':''}>${m}</option>`).join('')}</select>
@@ -1673,6 +1679,59 @@ document.head.insertAdjacentHTML('beforeend','<style>'+`
 .incadd select{width:130px}
 .incw{background:color-mix(in srgb,var(--ne) 12%,transparent);border:1px solid color-mix(in srgb,var(--ne) 35%,transparent);border-radius:12px;padding:10px 12px;margin:10px 0 0;font-size:13px;line-height:1.5}
 .incw .btn{min-height:32px;padding:0 10px;margin-top:6px}
+`+'</style>');
+
+/* ---------- compensi dei collaboratori ---------- */
+const compOf=m=>{const s=D.staff.find(x=>x.id===m.s)||{};
+  return r2(m&&m.comp!==undefined&&m.comp!==''?m.comp:(s.tariffa||0))};
+const compEv=eid=>{const ev=D.eventi.find(x=>x.id===eid);
+  return ev?r2((ev.team||[]).reduce((a,m)=>a+compOf(m),0)):0};
+const uscEv=eid=>r2(D.movimenti.filter(m=>m.evento===eid&&m.tipo==='Uscita').reduce((a,m)=>a+(+m.importo||0),0));
+const compPagato=(eid,sid)=>D.movimenti.find(m=>m.evento===eid&&m.tipo==='Uscita'&&m.sid===sid);
+const nettoEv=eid=>{const ev=D.eventi.find(x=>x.id===eid);return r2((ev?+ev.prezzo||0:0)-compEv(eid))};
+function daPagareStaff(){let t=0;
+  for(const ev of D.eventi){if(ev.stato==='Annullato')continue;
+    for(const m of (ev.team||[]))if(!compPagato(ev.id,m.s))t+=compOf(m)}
+  return r2(t)}
+async function compPaga(eid,sid){
+  const ev=D.eventi.find(x=>x.id===eid);if(!ev)return;
+  const m=(ev.team||[]).find(x=>x.s===sid);if(!m)return;
+  const imp=compOf(m);if(!(imp>0)){toast('Scrivi prima il compenso');return}
+  const s=D.staff.find(x=>x.id===sid)||{};
+  await put('movimenti',{id:'mov_'+Math.random().toString(36).slice(2,9),data:today,tipo:'Uscita',
+    importo:imp,cat:'Compenso staff',metodo:'Contanti',evento:eid,sid,
+    desc:'Compenso '+(s.nome||'collaboratore')+' · '+(ev.titolo||''),note:''});
+  const b=$('tmb');if(b)b.innerHTML=teamHTML(eid);
+  incRefresh(eid);toast('Compenso registrato come uscita')}
+async function compAnnulla(eid,sid,btn){
+  const mv=compPagato(eid,sid);if(!mv)return;
+  if(btn&&!btn.dataset.ok){btn.dataset.ok='1';const o=btn.textContent;btn.textContent='Confermi?';btn.classList.add('ko');
+    setTimeout(()=>{if(btn.isConnected&&btn.dataset.ok){delete btn.dataset.ok;btn.textContent=o;btn.classList.remove('ko')}},4000);return}
+  await del('movimenti',mv.id);
+  const b=$('tmb');if(b)b.innerHTML=teamHTML(eid);
+  incRefresh(eid);toast('Uscita eliminata')}
+function compRow(ev,m){
+  const pg=compPagato(ev.id,m.s);
+  return `<div class='tr3 comp'><label class='note' for='tc_${esc(m.s)}'>Compenso</label>
+  <input type='number' step='0.01' inputmode='decimal' id='tc_${esc(m.s)}' data-tc='${esc(m.s)}' value='${compOf(m)||''}' placeholder='0' ${pg?'disabled':''}>
+  ${pg?`<span class='tag ok'>Pagato il ${fd(pg.data)}</span><button type='button' class='btn' data-tunpay='${esc(m.s)}'>Annulla</button>`
+     :`<button type='button' class='btn' data-tpay='${esc(m.s)}'>Segna pagato</button>`}</div>`}
+document.addEventListener('click',async e=>{
+  const p=e.target.closest('[data-tpay]'),u=e.target.closest('[data-tunpay]');
+  if(!p&&!u)return;if(!cur||cur.c!=='eventi'||!cur.id)return;
+  e.preventDefault();e.stopPropagation();
+  if(p)await compPaga(cur.id,p.dataset.tpay);else await compAnnulla(cur.id,u.dataset.tunpay,u)},true);
+let _ct;
+document.addEventListener('input',e=>{const t=e.target;
+  if(!t.dataset||t.dataset.tc===undefined||!cur||cur.c!=='eventi'||!cur.id)return;
+  const ev=D.eventi.find(x=>x.id===cur.id),m=ev&&(ev.team||[]).find(x=>x.s===t.dataset.tc);if(!m)return;
+  m.comp=t.value===''?undefined:r2(t.value);
+  incRefresh(cur.id);
+  clearTimeout(_ct);_ct=setTimeout(()=>put('eventi',ev),700)});
+document.head.insertAdjacentHTML('beforeend','<style>'+`
+.tr3.comp{align-items:center;gap:8px}
+.tr3.comp input{width:110px}
+.tr3.comp label{min-width:72px}
 `+'</style>');
 
 /* ---------- accesso ---------- */
