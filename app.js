@@ -149,8 +149,10 @@ const V={
 dashboard(){
   if(isEmpty())return `<div class="card welcome"><h2>Benvenuto nel tuo gestionale</h2><p>Qui tieni calendario, clienti, preventivi e cassa dello studio. Parti caricando dei dati di esempio per vedere come funziona, oppure inserisci subito il tuo primo cliente.</p><button class="btn p" data-demo>Carica dati di esempio</button> <button class="btn" data-new="clienti">+ Primo cliente</button> <button class="btn" onclick="location.hash='impostazioni'">Imposta logo e dati</button></div>`;
   const mm=today.slice(0,7),en=sumM(mm,'Entrata'),us=sumM(mm,'Uscita'),yy=today.slice(0,4);
-  const lordo=D.movimenti.filter(m=>m.tipo==='Entrata'&&String(m.data||'').startsWith(yy)).reduce((a,m)=>a+(+m.importo||0),0);
-  const speseY=D.movimenti.filter(m=>m.tipo==='Uscita'&&String(m.data||'').startsWith(yy)).reduce((a,m)=>a+(+m.importo||0),0);
+  const per=getPer(),dal=add(-365);
+  const inPer=m=>{const d=String(m.data||'');return per==='tutto'?true:per==='mese'?d.startsWith(mm):per==='anno'?d.startsWith(yy):(d>=dal&&d<=today)};
+  const somma=t=>r2(D.movimenti.filter(m=>m.tipo===t&&inPer(m)).reduce((a,m)=>a+(+m.importo||0),0));
+  const lordo=somma('Entrata'),speseY=somma('Uscita'),nettoP=r2(lordo-speseY);
   const saldo=D.movimenti.reduce((a,m)=>a+(m.tipo==='Entrata'?1:-1)*m.importo,0);
   const aperti=D.eventi.filter(e=>e.stato!=='Annullato').map(e=>({e,r:(+e.prezzo||0)-pagato(e.id)})).filter(x=>x.r>0).sort((a,b)=>a.e.data.localeCompare(b.e.data));
   const daInc=aperti.reduce((a,x)=>a+x.r,0);
@@ -161,9 +163,9 @@ dashboard(){
   D.preventivi.filter(q=>q.stato==='Inviato'&&q.scadenza&&q.scadenza<=add(7)).forEach(q=>al.push(['Preventivo in scadenza',`${nm('clienti',q.cliente)} · ${eur(totQ(q))}`,'preventivi:'+q.id]));
   D.todo.filter(t=>!t.fatto&&t.data&&t.data<=today).forEach(t=>al.push(['Attività scaduta',esc(t.testo),'todo:'+t.id]));
   D.eventi.filter(e=>e.data>=today&&e.stato!=='Annullato').forEach(e=>(e.team||[]).forEach(m=>{const s=D.staff.find(x=>x.id===m.s)||{};if(m.stato==='Non disponibile')al.push(['Staff non disponibile',esc(s.nome)+' · '+esc(e.titolo)+' ('+fd(e.data)+')','eventi:'+e.id]);else if(m.stato==='Inviato'&&e.data<=add(3))al.push(['In attesa di risposta',esc(s.nome)+' · '+esc(e.titolo)+' ('+fd(e.data)+')','eventi:'+e.id])}));
-  return head('Cruscotto','Situazione di oggi, '+fd(today)+'.',`<button class="btn" id="occhio" aria-label="${occhio()?'Mostra':'Nascondi'} gli importi" title="${occhio()?'Mostra':'Nascondi'} gli importi">${SVGEYE(!occhio())}</button> <button class="btn p" data-new="eventi">+ Nuovo evento</button>`)+
+  return head('Cruscotto','Situazione di oggi, '+fd(today)+'.',`<select id="dperiodo" class="btn" aria-label="Periodo">${PERIODI.map(([v,n])=>`<option value="${v}"${per===v?' selected':''}>${n}</option>`).join('')}</select> <button class="btn" id="occhio" aria-label="${occhio()?'Mostra':'Nascondi'} gli importi" title="${occhio()?'Mostra':'Nascondi'} gli importi">${SVGEYE(!occhio())}</button> <button class="btn p" data-new="eventi">+ Nuovo evento</button>`)+
   (al.length?`<div class="alerts">${al.slice(0,6).map(([a,b,k])=>`<div class="al" data-ed="${k}"><b>${a}</b>${b}</div>`).join('')}</div>`:'')+
-  `<div class="kpis"><div class="kpi hero"><span>Saldo cassa netto</span><b>${eur(saldo)}</b><small>entrate meno uscite, dall’inizio</small></div><div class="kpi"><span>Fatturato lordo ${esc(yy)}</span><b class="pos">${eur(lordo)}</b><small>meno spese <i class="eu">${eur(speseY)}</i>, netto <i class="eu">${eur(r2(lordo-speseY))}</i></small></div><div class="kpi"><span>Entrate del mese</span><b class="pos">${eur(en)}</b>${dl(en,sumM(pmKey(),'Entrata'))}</div><div class="kpi"><span>Uscite del mese</span><b class="neg">${eur(us)}</b></div><div class="kpi"><span>Da incassare</span><b>${eur(daInc)}</b></div>${daPagareStaff()?`<div class="kpi"><span>Da pagare allo staff</span><b class="neg">${eur(daPagareStaff())}</b><small>compensi non ancora registrati come uscita</small></div>`:''}</div>
+  `<div class="kpis"><div class="kpi hero"><span>Saldo cassa</span><b>${eur(saldo)}</b><small>quello che hai in mano: tutte le entrate meno tutte le uscite, dall’inizio</small></div><div class="kpi"><span>Fatturato ${PERL[per]}</span><b class="pos">${eur(lordo)}</b>${per==='mese'?dl(en,sumM(pmKey(),'Entrata')):`<small>incassato nel periodo</small>`}</div><div class="kpi"><span>Spese ${PERL[per]}</span><b class="neg">${eur(speseY)}</b><small>compresi i compensi allo staff</small></div><div class="kpi"><span>Netto ${PERL[per]}</span><b>${eur(nettoP)}</b><small>fatturato meno spese</small></div><div class="kpi"><span>Da incassare</span><b>${eur(daInc)}</b><small>su lavori gia fatti o confermati</small></div>${daPagareStaff()?`<div class="kpi"><span>Da pagare allo staff</span><b class="neg">${eur(daPagareStaff())}</b><small>compensi non ancora registrati come uscita</small></div>`:''}</div>
   <div class="g2"><div class="card"><div class="chh"><h3>Ultimi 12 mesi</h3><select id="dashv" class="btn">${DASHV.map(([v,n])=>`<option value="${v}"${getDashV()===v?' selected':''}>${n}</option>`).join('')}</select></div><div class="legend" id="chleg"></div><div class="fig"><svg id="ch"></svg></div><div class="msal">${monthly().map(d=>`<div><span>${d.lab}</span><b class="${d.s<0?'neg':d.s>0?'pos':''}">${eur(d.s)}</b></div>`).join('')}</div></div>
   <div class="card"><h3>Prossimi servizi</h3>${prox.length?`<table><tbody>${prox.map(e=>`<tr class="cl" data-ed="eventi:${e.id}"><td style="white-space:nowrap">${fd(e.data)}</td><td>${esc(e.titolo)}<br><span class="note">${esc(e.location)}</span></td><td>${tag(e.stato)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nessun servizio in arrivo</div>'}</div></div>
   <div class="card"><h3>Incassi ${today.slice(0,4)} per categoria</h3>${catBars(today.slice(0,4))}</div>
@@ -897,8 +899,10 @@ document.addEventListener('click',async e=>{
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- versione e novita ---------- */
-const VER='2.8.0';
+const VER='2.8.1';
 const NOVITA=[
+ ['2.8.1','16 dicembre 2026',[
+  'Cruscotto con il periodo scelto da te: questo mese, quest’anno, ultimi 12 mesi o dall’inizio. Fatturato, spese e netto si riferiscono tutti allo stesso periodo.']],
  ['2.8.0','16 dicembre 2026',[
   'Compenso per ogni collaboratore dell’evento, con un tocco lo registri come uscita e scala dal saldo.',
   'Nella scheda dell’evento e negli acconti compaiono Compensi staff e Netto tuo.',
@@ -971,6 +975,10 @@ function cliCol(e){if(e&&e.colore)return e.colore;
 /* ---------- viste del grafico ---------- */
 const DASHV=[['barre','Entrate e uscite'],['saldo','Saldo del mese'],['cum','Saldo cumulato'],['linee','Andamento a linee'],['conf','Confronto con l’anno prima']];
 const LEG={barre:[['#35c07f','Entrate'],['#ff6b6b','Uscite'],['currentColor','Saldo']],saldo:[['#35c07f','Mesi in attivo'],['#ff6b6b','Mesi in passivo']],cum:[['var(--ac)','Saldo cumulato']],linee:[['#35c07f','Entrate'],['#ff6b6b','Uscite']],conf:[['var(--ac)','Entrate di quest’anno'],['currentColor','Stesso mese l’anno prima']]};
+const PERIODI=[['mese','Questo mese'],['anno','Quest’anno'],['12m','Ultimi 12 mesi'],['tutto','Dall’inizio']];
+const PERL={mese:'di questo mese',anno:'di quest’anno','12m':'degli ultimi 12 mesi',tutto:'dall’inizio'};
+const getPer=()=>{try{return localStorage.getItem('tf_per')||'anno'}catch(x){return 'anno'}};
+document.addEventListener('change',e=>{if(e.target.id==='dperiodo'){try{localStorage.setItem('tf_per',e.target.value)}catch(x){}render()}});
 const getDashV=()=>{try{return localStorage.getItem('tf_dashv')||'barre'}catch(x){return 'barre'}};
 const annoPrima=k=>{const [y,m]=k.split('-');return (+y-1)+'-'+m};
 document.addEventListener('change',e=>{if(e.target.id==='dashv'){try{localStorage.setItem('tf_dashv',e.target.value)}catch(x){}render()}});
