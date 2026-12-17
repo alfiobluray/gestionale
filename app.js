@@ -807,7 +807,7 @@ function applySfondo(){
   if(s.tipo==='logo'&&temaChiaro())d.style.filter='invert(1)';
   el.appendChild(d);
 }
-const sfCard=()=>{const s=sf();return novCard()+bkCard()+updCard()+pdfCard()+icoCard()+`<div class="card"><h3>Sfondo dell’app</h3><p class='note'>Dietro le schede. Con uno sfondo attivo le schede diventano leggermente trasparenti.</p>
+const sfCard=()=>{const s=sf();return novCard()+gcCard()+bkCard()+updCard()+pdfCard()+icoCard()+`<div class="card"><h3>Sfondo dell’app</h3><p class='note'>Dietro le schede. Con uno sfondo attivo le schede diventano leggermente trasparenti.</p>
 <div class='sfg'>${SFT.map(([id,n,d])=>`<button type='button' class='tm${s.tipo===id?' on':''}' data-sf='${id}' aria-pressed='${s.tipo===id}'><strong>${n}</strong><small>${d}</small></button>`).join('')}</div>
 ${s.tipo==='img'?`<label class='fl'>Pagina del catalogo<select id='sfpg'><option value=''>Indirizzo personalizzato</option>${PGN.map(n=>`<option value='cat-pag${n}.jpg'${s.src==='cat-pag'+n+'.jpg'?' selected':''}>${n}. ${PGT[n-1]}</option>`).join('')}</select></label>
 <label class='fl'>Indirizzo dell’immagine<input id='sfsrc' value='${esc(s.src)}' placeholder='Es. sfondo.jpg oppure https://…'></label>`:''}
@@ -920,8 +920,11 @@ document.addEventListener('click',async e=>{
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- versione e novita ---------- */
-const VER='3.0.0';
+const VER='3.1.0';
 const NOVITA=[
+ ['3.1.0','17 dicembre 2026',[
+  'Collegamento con Google Calendar nei due sensi: quello che crei qui compare la, quello che sposti o scrivi la torna qui.',
+  'Si sincronizza da sola a ogni apertura; puoi scegliere il calendario o farne creare uno dedicato.']],
  ['3.0.0','17 dicembre 2026',[
   'Copie di sicurezza automatiche ogni settimana, con ripristino e invio del file su Telegram.',
   'Rete di sicurezza sugli aggiornamenti: se un file nuovo non parte, torna da sola la versione che funzionava.',
@@ -1979,10 +1982,171 @@ document.addEventListener('click',async e=>{
   if(e.target.id==='rub_no'){e.preventDefault();RUB=null;render();return}
   if(e.target.id==='rub_add'){e.preventDefault();await rubCrea()}});
 
+/* ---------- Google Calendar, nei due sensi ---------- */
+const GSC='https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly';
+const GAPI='https://www.googleapis.com/calendar/v3';
+const TZ='Europe/Rome';
+let GTOK=null,GSCAD=0,GCLI=null,GLOG=[],GBUSY=false;
+const gOn=()=>!!(D.imp.gcId&&D.imp.gcCal);
+const gAttivo=()=>!!GTOK&&Date.now()<GSCAD-30000;
+const glog=(t,cls)=>{GLOG.unshift({t,cls,q:new Date().toLocaleTimeString('it-IT')});GLOG=GLOG.slice(0,8);
+  const el=$('gc_log');if(el)el.innerHTML=GLOG.map(x=>`<div class="${x.cls||''}">${x.q} \u00b7 ${esc(x.t)}</div>`).join('')};
+function gLib(){return new Promise((ok,no)=>{
+  if(window.google&&google.accounts&&google.accounts.oauth2)return ok();
+  const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';
+  s.onload=()=>ok();s.onerror=()=>no(new Error('non riesco a caricare Google'));document.head.appendChild(s)})}
+async function gToken(silenzioso){
+  if(gAttivo())return GTOK;
+  if(!D.imp.gcId)throw new Error('manca l\u2019ID client');
+  await gLib();
+  if(!GCLI)GCLI=google.accounts.oauth2.initTokenClient({client_id:D.imp.gcId,scope:GSC,callback:()=>{}});
+  return new Promise((ok,no)=>{
+    GCLI.callback=r=>{
+      if(r&&r.access_token){GTOK=r.access_token;GSCAD=Date.now()+(+r.expires_in||3600)*1000;ok(GTOK)}
+      else no(new Error((r&&r.error_description)||'accesso non riuscito'))};
+    GCLI.error_callback=e=>no(new Error((e&&e.type==='popup_closed')?'finestra chiusa':'accesso non riuscito'));
+    try{GCLI.requestAccessToken({prompt:silenzioso?'none':''})}catch(e){no(e)}})}
+async function gApi(url,opt){
+  const t=await gToken(true).catch(()=>GTOK);
+  if(!t)throw new Error('non collegato');
+  const r=await fetch(url.startsWith('http')?url:GAPI+url,{...opt,
+    headers:{Authorization:'Bearer '+t,'Content-Type':'application/json',...((opt||{}).headers||{})}});
+  if(r.status===204)return {};
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error((j.error&&j.error.message)||('errore '+r.status));
+  return j}
+
+/* da evento del gestionale a evento di Google */
+const GCOL={'#2f6fed':'9','#1a9e6a':'10','#e0a200':'5','#d94f4f':'11','#8b5cf6':'3','#e06ba0':'4','#0ea5b7':'7','#6b7280':'8'};
+function gQuando(e){
+  if(!e.ora)return {start:{date:e.data},end:{date:iso(new Date(pd(e.data).getTime()+864e5))}};
+  const f=e.oraFine&&e.oraFine>e.ora?e.oraFine:(String(+e.ora.slice(0,2)+2).padStart(2,'0')+e.ora.slice(2));
+  return {start:{dateTime:e.data+'T'+e.ora+':00',timeZone:TZ},end:{dateTime:e.data+'T'+f+':00',timeZone:TZ}}}
+function gCorpo(e){
+  const cl=nm('clienti',e.cliente),q=gQuando(e);
+  const d=[cl?'Cliente: '+cl:'',e.prezzo?'Concordato: '+eur(e.prezzo):'',e.servizi||'',e.note||'',
+    '\u2014 dal gestionale Trinacria Fotografia'].filter(Boolean).join('\n');
+  const o={summary:e.titolo||'Servizio',location:e.location||'',description:d,start:q.start,end:q.end,
+    extendedProperties:{private:{tf:e.id}}};
+  const c=GCOL[e.colore];if(c)o.colorId=c;
+  return o}
+const gHash=e=>[e.titolo,e.data,e.ora,e.oraFine,e.location,e.prezzo,e.cliente,e.colore,e.note,e.stato].join('|');
+
+/* da evento di Google a evento del gestionale */
+function gLeggi(g){
+  const s=g.start||{},en=g.end||{};
+  const o={titolo:g.summary||'(senza titolo)',location:g.location||''};
+  if(s.date){o.data=s.date;o.ora='';o.oraFine=''}
+  else if(s.dateTime){const d=new Date(s.dateTime);o.data=iso(d);
+    o.ora=pad(d.getHours())+':'+pad(d.getMinutes());
+    if(en.dateTime){const f=new Date(en.dateTime);o.oraFine=pad(f.getHours())+':'+pad(f.getMinutes())}}
+  return o}
+
+async function gSync(manuale){
+  if(GBUSY)return;if(!gOn())return;
+  GBUSY=true;
+  try{
+    await gToken(!manuale);
+    const cal=encodeURIComponent(D.imp.gcCal);
+    let su=0,giu=0,nuovi=0;
+    /* 1. dal gestionale a Google */
+    if(D.imp.gcPush!==false){
+      const dal=add(-120),al=add(400);
+      for(const e of D.eventi.filter(x=>x.data>=dal&&x.data<=al)){
+        try{
+          if(e.stato==='Annullato'){
+            if(e.gcal){await gApi(`/calendars/${cal}/events/${encodeURIComponent(e.gcal)}`,{method:'DELETE'}).catch(()=>{});
+              await put('eventi',{...e,gcal:'',gcalH:''});su++}
+            continue}
+          const h=gHash(e);
+          if(e.gcal&&e.gcalH===h)continue;
+          if(e.gcal){await gApi(`/calendars/${cal}/events/${encodeURIComponent(e.gcal)}`,{method:'PATCH',body:JSON.stringify(gCorpo(e))})}
+          else{const g=await gApi(`/calendars/${cal}/events`,{method:'POST',body:JSON.stringify(gCorpo(e))});e.gcal=g.id}
+          await put('eventi',{...e,gcalH:h});su++
+        }catch(x){if(/404|not found/i.test(x.message)){await put('eventi',{...e,gcal:'',gcalH:''})}else glog('«'+(e.titolo||'')+'» non caricato: '+x.message,'ko')}}}
+    /* 2. da Google al gestionale */
+    let url=`/calendars/${cal}/events?maxResults=250&showDeleted=true&singleEvents=true`;
+    url+=D.imp.gcTok?'&syncToken='+encodeURIComponent(D.imp.gcTok):'&timeMin='+encodeURIComponent(new Date(Date.now()-120*864e5).toISOString());
+    let tok='',pagina=url,giri=0;
+    while(pagina&&giri++<8){
+      let j;
+      try{j=await gApi(pagina)}
+      catch(x){if(/410|sync token|Sync token/i.test(x.message)){D.imp.gcTok='';await saveImp();glog('Riparto dall\u2019inizio con Google','');break}throw x}
+      for(const g of (j.items||[])){
+        const tf=((g.extendedProperties||{}).private||{}).tf;
+        const loc=D.eventi.find(e=>e.gcal===g.id)||(tf?D.eventi.find(e=>e.id===tf):null);
+        if(g.status==='cancelled'){
+          if(loc&&loc.stato!=='Annullato'){await put('eventi',{...loc,stato:'Annullato',gcal:'',gcalH:''});giu++}
+          continue}
+        const dati=gLeggi(g);
+        if(loc){
+          const cambia=['titolo','data','ora','oraFine','location'].some(k=>String(loc[k]||'')!==String(dati[k]||''));
+          if(cambia){const n={...loc,...dati};await put('eventi',{...n,gcal:g.id,gcalH:gHash(n)});giu++}
+          else if(!loc.gcal)await put('eventi',{...loc,gcal:g.id})}
+        else if(D.imp.gcPull){
+          const n={id:uid(),...dati,cliente:'',prezzo:0,stato:'Da confermare',note:'Creato su Google Calendar',gcal:g.id};
+          await put('eventi',{...n,gcalH:gHash(n)});nuovi++}}
+      tok=j.nextSyncToken||tok;
+      pagina=j.nextPageToken?url+'&pageToken='+encodeURIComponent(j.nextPageToken):''}
+    if(tok){D.imp.gcTok=tok}
+    D.imp.gcQuando=new Date().toISOString();await saveImp();
+    glog(`Fatto: ${su} mandati su Google, ${giu} aggiornati qui${nuovi?', '+nuovi+' nuovi':''}`,'ok');
+    render()
+  }catch(x){glog('Non riuscito: '+x.message,'ko');if(manuale)toast('Google: '+x.message)}
+  finally{GBUSY=false}}
+
+async function gCalendari(){
+  const j=await gApi('/users/me/calendarList?maxResults=50&minAccessRole=writer');
+  return (j.items||[]).map(c=>[c.id,c.summary+(c.primary?' (principale)':'')])}
+async function gNuovoCal(){
+  const j=await gApi('/calendars',{method:'POST',body:JSON.stringify({summary:'Trinacria Fotografia',timeZone:TZ})});
+  D.imp.gcCal=j.id;D.imp.gcTok='';await saveImp();return j.id}
+const gcCard=()=>{
+  const q=D.imp.gcQuando;
+  return `<div class="card"><h3>Google Calendar</h3>
+  <p class='note'>Gli eventi del gestionale finiscono sul tuo Google Calendar, e le modifiche fatte su Google tornano qui. La sincronizzazione parte da sola quando apri il gestionale.</p>
+  <div class="form2"><label>ID client OAuth<input id="gc_id" value="${esc(D.imp.gcId||'')}" placeholder="....apps.googleusercontent.com" autocomplete="off"></label>
+  <label>Calendario${D.imp.gcCal?' in uso':''}<select id="gc_cal"><option value="${esc(D.imp.gcCal||'')}">${esc(D.imp.gcNome||D.imp.gcCal||'da scegliere')}</option></select></label></div>
+  <p><button class="btn${gOn()?'':' p'}" id="gc_conn">${gAttivo()?'Ricollega Google':'Collega Google'}</button>
+   <button class="btn" id="gc_list">Scegli il calendario</button>
+   <button class="btn" id="gc_new">Crea un calendario dedicato</button>
+   ${gOn()?'<button class="btn p" id="gc_now">Sincronizza adesso</button>':''}</p>
+  <label class="chk"><input type="checkbox" id="gc_push" ${D.imp.gcPush===false?'':'checked'}> Manda su Google gli eventi del gestionale</label>
+  <label class="chk"><input type="checkbox" id="gc_pull" ${D.imp.gcPull?'checked':''}> Porta nel gestionale gli eventi creati su Google</label>
+  <div id="gc_log" class="ghlog">${GLOG.map(x=>`<div class="${x.cls||''}">${x.q} \u00b7 ${esc(x.t)}</div>`).join('')}</div>
+  ${q?`<p class='note'>Ultima sincronizzazione: ${dmy(String(q).slice(0,10))} alle ${new Date(q).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}.</p>`:''}
+  <details class='nov'><summary>Come si ottiene l\u2019ID client, una volta sola</summary><ol>
+  <li>Vai su console.cloud.google.com e crea un progetto, chiamalo come vuoi.</li>
+  <li>Cerca <b>Google Calendar API</b> e premi Abilita.</li>
+  <li>Nel menu APIs e servizi apri <b>Schermata consenso OAuth</b>: tipo <b>Esterno</b>, metti un nome e la tua email.</li>
+  <li>In <b>Dati di accesso</b> aggiungi gli ambiti <b>calendar.events</b> e <b>calendar.readonly</b>.</li>
+  <li>Metti la pubblicazione <b>In produzione</b>, non in Test: in Test l\u2019autorizzazione scade ogni sette giorni.</li>
+  <li>In <b>Credenziali</b> crea un <b>ID client OAuth</b> di tipo <b>Applicazione web</b>. In Origini JavaScript autorizzate scrivi <b>${esc(location.origin)}</b>.</li>
+  <li>Copia l\u2019ID client e incollalo qui sopra.</li>
+  </ol><p class='note'>La prima volta Google mostra un avviso di app non verificata: e la tua, premi Avanzate e poi continua. L\u2019ID client non e una password e puo stare in chiaro.</p></details></div>`};
+document.addEventListener('click',async e=>{
+  const id=e.target.id;
+  if(!['gc_conn','gc_list','gc_new','gc_now'].includes(id))return;
+  e.preventDefault();
+  try{
+    if(id==='gc_conn'){await gToken(false);glog('Collegato a Google','ok');render();return}
+    if(id==='gc_list'){const L=await gCalendari();const s=$('gc_cal');if(!s)return;
+      s.innerHTML=L.map(([v,n])=>`<option value="${esc(v)}"${v===D.imp.gcCal?' selected':''}>${esc(n)}</option>`).join('');
+      s.size=Math.min(8,L.length);glog('Scegli il calendario dall\u2019elenco','');return}
+    if(id==='gc_new'){await gNuovoCal();glog('Calendario «Trinacria Fotografia» creato','ok');render();return}
+    if(id==='gc_now'){glog('Sincronizzo…','');await gSync(true)}
+  }catch(x){glog('Non riuscito: '+x.message,'ko')}});
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.id==='gc_id'){D.imp.gcId=t.value.trim();GCLI=null;GTOK=null;await saveImp();render();return}
+  if(t.id==='gc_cal'){D.imp.gcCal=t.value;D.imp.gcNome=t.options[t.selectedIndex].text;D.imp.gcTok='';await saveImp();render();return}
+  if(t.id==='gc_push'){D.imp.gcPush=t.checked;await saveImp();return}
+  if(t.id==='gc_pull'){D.imp.gcPull=t.checked;await saveImp()}});
+
 /* ---------- accesso ---------- */
 async function boot(){
   const au=$('auth'),fm=$('authf'),er=$('autherr');
-  const go=async()=>{au.hidden=true;const ok=await load();const g=getTema();applyTema(g[0],g[1]);applySfondo();applyOcchio();if(ok){await seedAdmin();pollStati();setInterval(pollStati,45000);setTimeout(bkAuto,9000)}
+  const go=async()=>{au.hidden=true;const ok=await load();const g=getTema();applyTema(g[0],g[1]);applySfondo();applyOcchio();if(ok){await seedAdmin();pollStati();setInterval(pollStati,45000);setTimeout(bkAuto,9000);setTimeout(()=>gSync(false),4000)}
     try{if(localStorage.getItem('tf_ver')!==VER){localStorage.setItem('tf_ver',VER);setTimeout(()=>toast('Aggiornato alla versione '+VER+': le novita sono nelle impostazioni'),900)}}catch(x){}};
   const {data:{session}}=await SB.auth.getSession();
   if(session){await go();return}
