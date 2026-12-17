@@ -12,9 +12,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fd=s=>s?pd(s).toLocaleDateString('it-IT',{day:'2-digit',month:'short',year:'numeric'}):'';
 const $=id=>document.getElementById(id);
 
-let D={clienti:[],catalogo:[],eventi:[],staff:[],movimenti:[],preventivi:[],todo:[],imp:{nome:'Trinacria Fotografia',acconto:30,logo:''}};
-try{const s=JSON.parse(localStorage.getItem(KL));if(s)D={...D,...s,imp:{...D.imp,...(s.imp||{})}}}catch(x){}
-const cache=()=>{try{localStorage.setItem(KL,JSON.stringify(D))}catch(x){}};
+let D={clienti:[],catalogo:[],eventi:[],staff:[],movimenti:[],preventivi:[],todo:[],backup:[],imp:{nome:'Trinacria Fotografia',acconto:30,logo:''}};
+try{const s=JSON.parse(localStorage.getItem(KL));if(s)D={...D,...s,backup:[],imp:{...D.imp,...(s.imp||{})}}}catch(x){}
+const cache=()=>{try{const{backup,...R}=D;localStorage.setItem(KL,JSON.stringify(R))}catch(x){}};
 
 /* ---------- archivio online (Supabase) ---------- */
 let DB=null,ME=null,ST='locale';
@@ -29,7 +29,7 @@ const up=async rows=>{const {error}=await SB.from('records').upsert(rows,{onConf
 async function put(c,o){const i=D[c].findIndex(x=>x.id===o.id);if(i<0)D[c].push(o);else D[c][i]=o;cache();await run(()=>up([rec(c,o)]))}
 async function del(c,id){D[c]=D[c].filter(x=>x.id!==id);cache();await run(async()=>{const {error}=await SB.from('records').delete().eq('coll',c).eq('id',String(id));if(error)throw error})}
 async function saveImp(){cache();await run(()=>up([rec('impostazioni',{...D.imp,id:'main'})]))}
-async function fetchAll(){let all=[],from=0;for(;;){const {data,error}=await SB.from('records').select('coll,id,data').order('coll').order('id').range(from,from+999);if(error)throw error;all=all.concat(data);if(data.length<1000)break;from+=1000}return all}
+async function fetchAll(){let all=[],from=0;for(;;){const {data,error}=await SB.from('records').select('coll,id,data').neq('coll','backupdati').order('coll').order('id').range(from,from+999);if(error)throw error;all=all.concat(data);if(data.length<1000)break;from+=1000}return all}
 async function load(){
   try{
     const {data:{session}}=await SB.auth.getSession();
@@ -38,6 +38,7 @@ async function load(){
     const rows=await fetchAll();
     if(rows.length){
       for(const c of COLS)D[c]=rows.filter(r=>r.coll===c).map(r=>r.data);
+      D.backup=rows.filter(r=>r.coll==='backup').map(r=>r.data);
       const im=rows.find(r=>r.coll==='impostazioni'&&r.id==='main');if(im){const {id,...rest}=im.data;D.imp={...D.imp,...rest}}
       cache();
     }else{
@@ -92,7 +93,7 @@ let cur=null;const dlg=$('dlg');
 function infoBlock(c,it){
   if(c==='eventi'&&it.id){const pg=pagato(it.id),pr=+it.prezzo||0,pc=pr?Math.min(100,pg/pr*100):0;const L=D.movimenti.filter(m=>m.evento===it.id&&m.tipo==='Entrata');
     return `<div class="info w" id="incb">${incHTML(it.id)}</div>`}
-  if(c==='clienti'&&it.id){const ev=D.eventi.filter(e=>e.cliente===it.id);return `<div class="info w"><b>Storico: ${ev.length} serviz${ev.length===1?'io':'i'} · incassato ${eur(ev.reduce((a,e)=>a+pagato(e.id),0))}</b>${ev.map(e=>`<p class="note">${fd(e.data)} · ${esc(e.titolo)} · ${esc(e.stato)}</p>`).join('')}</div>`}
+  if(c==='clienti'&&it.id)return `<div class="info w" id="clib">${cliHTML(it.id)}</div>`;
   return '';
 }
 function edit(c,id,preset){if(c==='preventivi'){openPrev(id);return}
@@ -115,7 +116,10 @@ dlg.addEventListener('click',async e=>{const t=e.target;
   if(t.id==='dx')dlg.close();
   if(t.id==='addr')$('rr').insertAdjacentHTML('beforeend',riga({d:'',q:1,p:0}));
   if(t.matches('[data-del]'))t.parentElement.remove();
-  if(t.id==='ddel'){if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Tocca per confermare';t.style.color='var(--ne)';return}const {c,id}=cur;dlg.close();if(c==='eventi')for(const m of D.movimenti.filter(m=>m.evento===id))await put('movimenti',{...m,evento:''});await del(c,id);render();toast('Eliminato')}
+  if(t.id==='ddel'){if(!t.dataset.ok){t.dataset.ok=1;t.textContent='Tocca per confermare';t.style.color='var(--ne)';return}const {c,id}=cur;dlg.close();
+  if(c==='eventi'){const tit=(D.eventi.find(x=>x.id===id)||{}).titolo||'';const L=D.movimenti.filter(m=>m.evento===id);
+    for(const m of L)await put('movimenti',{...m,evento:'',desc:(m.desc||tit)+(tit?' (evento eliminato)':'')});
+    if(L.length)setTimeout(()=>toast(L.length+' movimenti restano in Cassa, ora scollegati'),1200)}await del(c,id);render();toast('Eliminato')}
   if(t.id==='toev'){const q=D.preventivi.find(x=>x.id===cur.id);dlg.close();edit('eventi',null,{titolo:'Servizio '+((D.clienti.find(c=>c.id===q.cliente)||{}).nome||''),cliente:q.cliente,prezzo:totQ(q),stato:'Confermato',data:today})}
   if(t.id==='pay'){const b=$('incb');if(b)b.scrollIntoView({behavior:'smooth',block:'center'})}
 });
@@ -124,6 +128,13 @@ $('frm').addEventListener('submit',async e=>{e.preventDefault();const f=new Form
   S[cur.c].f.forEach(([k,,ty])=>{let v=f.get(k);if(ty==='num')v=+v||0;o[k]=v});
   if(cur.c==='preventivi')o.righe=[...dlg.querySelectorAll('.riga')].map(r=>({d:r.querySelector('[data-r=d]').value,q:+r.querySelector('[data-r=q]').value||0,p:+r.querySelector('[data-r=p]').value||0})).filter(r=>r.d);
   const old=cur.id?D[cur.c].find(x=>x.id===cur.id):{id:uid(),...(cur.c==='todo'?{fatto:false}:{})};
+  if(cur.c==='movimenti'&&!cur.id&&o.tipo==='Entrata'&&o.evento&&D.eventi.some(x=>x.id===o.evento)){
+    const eid=o.evento;dlg.close();edit('eventi',eid);
+    setTimeout(()=>{const b=$('incb');if(b)b.scrollIntoView({block:'center'});
+      const i=$('inc_imp');if(i&&o.importo)i.value=o.importo;
+      const d2=$('inc_data');if(d2&&o.data)d2.value=o.data;
+      const me=$('inc_met');if(me&&o.metodo)me.value=o.metodo},250);
+    toast('Gli incassi di un lavoro si registrano qui dentro: ho riportato l\u2019importo');return}
   const c=cur.c;dlg.close();await put(c,{...old,...o});if(c==='clienti'&&PV&&location.hash==='#preventivo'&&!cur.id)PV.cliente=old.id;render();toast('Salvato')});
 
 /* ---------- viste ---------- */
@@ -194,7 +205,7 @@ preventivi(){const L=[...D.preventivi].sort((a,b)=>(b.data||'').localeCompare(a.
 todo(){const L=[...D.todo].sort((a,b)=>a.fatto-b.fatto||(a.data||'9').localeCompare(b.data||'9'));
   return head('To-do',D.todo.filter(t=>!t.fatto).length+' attività aperte.',`<button class="btn p" data-new="todo">+ Attività</button>`)+`<div class="card">${L.length?L.map(t=>`<div style="display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ln)"><input type="checkbox" data-tg="${esc(t.id)}" ${t.fatto?'checked':''} style="width:22px;height:22px" aria-label="Fatto"><span data-ed="todo:${t.id}" style="flex:1;cursor:pointer;${t.fatto?'text-decoration:line-through;color:var(--mu)':''}">${esc(t.testo)}</span><span class="${t.data&&t.data<today&&!t.fatto?'neg':'note'}">${fd(t.data)}</span></div>`).join(''):'<div class="empty">Niente da fare</div>'}</div>`},
 clienti(){const q=filt.q.toLowerCase();const L=D.clienti.filter(c=>(c.nome+c.tel+c.email).toLowerCase().includes(q)).sort((a,b)=>a.nome.localeCompare(b.nome));
-  return head('Clienti',D.clienti.length+' in rubrica.',`<button class="btn p" data-new="clienti">+ Nuovo cliente</button>`)+`<div class="tools"><input id="q" placeholder="Cerca…" value="${esc(filt.q)}"></div><div class="card">${L.length?`<table class="stack"><thead><tr><th>Nome</th><th>Tipo</th><th>Telefono</th><th>Email</th><th class="n">Servizi</th><th class="n">Incassato</th></tr></thead><tbody>${L.map(c=>{const ev=D.eventi.filter(e=>e.cliente===c.id);return `<tr class="cl" data-ed="clienti:${c.id}"><td><b>${esc(c.nome)}</b></td><td>${esc(c.tipo)}</td><td>${esc(c.tel)}</td><td>${esc(c.email)}</td><td class="n">${ev.length}</td><td class="n">${eur(ev.reduce((a,e)=>a+pagato(e.id),0))}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">Nessun cliente</div>'}</div>`},
+  return cliDorm()+rubCard()+head('Clienti',D.clienti.length+' in rubrica.',`<button class="btn p" data-new="clienti">+ Nuovo cliente</button>`)+`<div class="tools"><input id="q" placeholder="Cerca…" value="${esc(filt.q)}"></div><div class="card">${L.length?`<table class="stack"><thead><tr><th>Nome</th><th>Tipo</th><th>Telefono</th><th>Email</th><th class="n">Servizi</th><th class="n">Incassato</th></tr></thead><tbody>${L.map(c=>{const ev=D.eventi.filter(e=>e.cliente===c.id);return `<tr class="cl" data-ed="clienti:${c.id}"><td><b>${esc(c.nome)}</b></td><td>${esc(c.tipo)}</td><td>${esc(c.tel)}</td><td>${esc(c.email)}</td><td class="n">${ev.length}</td><td class="n">${eur(ev.reduce((a,e)=>a+pagato(e.id),0))}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">Nessun cliente</div>'}</div>`},
 catalogo(){return head('Catalogo pacchetti','I prezzi si riusano in preventivi ed eventi.',`<button class="btn p" data-new="catalogo">+ Pacchetto</button>`)+`<div class="card">${D.catalogo.length?`<table class="stack"><thead><tr><th>Pacchetto</th><th>Categoria</th><th>Durata</th><th>Include</th><th class="n">Prezzo</th><th></th></tr></thead><tbody>${D.catalogo.map(p=>`<tr class="cl" data-ed="catalogo:${p.id}"><td><b>${esc(p.nome)}</b></td><td>${esc(p.cat)}</td><td>${esc(p.durata)}</td><td>${esc(p.desc)}</td><td class="n">${eur(p.prezzo)}</td><td class="n"><button type="button" class="btn" data-dup="${esc(p.id)}">Duplica</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Catalogo vuoto</div>'}</div>`},
 staff(){return head('Staff','Collaboratori e compensi a evento.',`<button class="btn p" data-new="staff">+ Collaboratore</button>`)+`<div class="card">${D.staff.length?`<table class="stack"><thead><tr><th>Nome</th><th>Ruolo</th><th>Telefono</th><th class="n">Eventi</th><th class="n">Compenso</th></tr></thead><tbody>${D.staff.map(s=>`<tr class="cl" data-ed="staff:${s.id}"><td><b>${esc(s.nome)}</b></td><td>${esc(s.ruolo)}</td><td>${esc(s.tel)}</td><td class="n">${D.eventi.filter(e=>e.staff===s.id).length}</td><td class="n">${eur(s.tariffa)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nessun collaboratore</div>'}</div>`},
 cassa(){const L=D.movimenti.filter(m=>!filt.mese||m.data.startsWith(filt.mese)).filter(m=>(m.desc+m.cat).toLowerCase().includes(filt.q.toLowerCase())).filter(m=>!filt.cat||m.cat===filt.cat).sort((a,b)=>b.data.localeCompare(a.data));
@@ -796,7 +807,7 @@ function applySfondo(){
   if(s.tipo==='logo'&&temaChiaro())d.style.filter='invert(1)';
   el.appendChild(d);
 }
-const sfCard=()=>{const s=sf();return novCard()+updCard()+pdfCard()+icoCard()+`<div class="card"><h3>Sfondo dell’app</h3><p class='note'>Dietro le schede. Con uno sfondo attivo le schede diventano leggermente trasparenti.</p>
+const sfCard=()=>{const s=sf();return novCard()+bkCard()+updCard()+pdfCard()+icoCard()+`<div class="card"><h3>Sfondo dell’app</h3><p class='note'>Dietro le schede. Con uno sfondo attivo le schede diventano leggermente trasparenti.</p>
 <div class='sfg'>${SFT.map(([id,n,d])=>`<button type='button' class='tm${s.tipo===id?' on':''}' data-sf='${id}' aria-pressed='${s.tipo===id}'><strong>${n}</strong><small>${d}</small></button>`).join('')}</div>
 ${s.tipo==='img'?`<label class='fl'>Pagina del catalogo<select id='sfpg'><option value=''>Indirizzo personalizzato</option>${PGN.map(n=>`<option value='cat-pag${n}.jpg'${s.src==='cat-pag'+n+'.jpg'?' selected':''}>${n}. ${PGT[n-1]}</option>`).join('')}</select></label>
 <label class='fl'>Indirizzo dell’immagine<input id='sfsrc' value='${esc(s.src)}' placeholder='Es. sfondo.jpg oppure https://…'></label>`:''}
@@ -909,8 +920,14 @@ document.addEventListener('click',async e=>{
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- versione e novita ---------- */
-const VER='2.9.2';
+const VER='3.0.0';
 const NOVITA=[
+ ['3.0.0','17 dicembre 2026',[
+  'Copie di sicurezza automatiche ogni settimana, con ripristino e invio del file su Telegram.',
+  'Rete di sicurezza sugli aggiornamenti: se un file nuovo non parte, torna da sola la versione che funzionava.',
+  'Gli incassi di un lavoro si registrano solo dentro l’evento: da Cassa vieni portato li con l’importo gia scritto.',
+  'Scheda cliente con tutti i suoi lavori, fatturato e residuo; elenco «da risentire» dopo nove mesi.',
+  'Nuovo strumento che costruisce la rubrica dai titoli dei lavori che si ripetono.']],
  ['2.9.2','17 dicembre 2026',[
   'Il controllo dei doppioni trova anche le copie con date diverse, e mostra a quale evento appartengono.',
   'Nuovo elenco degli eventi incassati piu del loro prezzo: li dove il mese si gonfia.',
@@ -1414,6 +1431,9 @@ async function ghIndietro(){
       }catch(e){ghLog(`<b>${esc(nome)}</b>: ${esc(e.message||'errore')}.`,'ko')}}
     ghLog('Tra un minuto ricarica la pagina.','ok');
   }finally{if(b){b.disabled=false;b.textContent='Torna alla versione precedente'}}}
+const reteNota=()=>{let v='';try{v=localStorage.getItem('tf_lastgood_v')||''}catch(x){}
+  return `<p class='note'>${v?`Rete di sicurezza attiva: tengo da parte la versione ${esc(v)}, che e partita senza problemi. Se un file nuovo non dovesse avviarsi, al prossimo accesso torna da sola quella, con un avviso in basso.`
+    :'Rete di sicurezza: appena questa versione sara rimasta aperta qualche secondo la metto da parte, e se un file nuovo non dovesse avviarsi torna da sola quella.'}</p>`};
 const updCard=()=>{const p=D.imp.ghPrev;return `<div class="card"><h3>Aggiornamento del gestionale</h3>
 <p class='note'>Scegli i file dell’aggiornamento e caricali qui: vanno su GitHub da soli, senza passare dal sito. Prima di caricarli controllo che siano validi, cosi non rischi di bloccare il gestionale.</p>
 <div class="form2"><label>Archivio su GitHub<input id="gh_repo" value="${esc(ghRepo())}" placeholder="nome/archivio" autocomplete="off"></label>
@@ -1421,6 +1441,7 @@ const updCard=()=>{const p=D.imp.ghPrev;return `<div class="card"><h3>Aggiorname
 <p><input type="file" id="gh_files" multiple accept=".js,.html,.htm,.css,.json,.png,.jpg,.jpeg,.webp,.svg,.mp4,.pdf"></p>
 <p><button class="btn p" id="gh_up">Carica su GitHub</button> <button class="btn" id="gh_back">Torna alla versione precedente</button>${D.imp.ghTok?' <button class="btn" id="gh_del">Dimentica il token</button>':''}</p>
 <div id="gh_log" class="ghlog"></div>
+${reteNota()}
 ${p&&p.quando?`<p class='note'>Ultimo aggiornamento da qui: ${esc(fd(String(p.quando).slice(0,10)))}, ${esc(Object.keys(p.file||{}).join(', '))}.</p>`:''}
 <details class='nov'><summary>Come si ottiene il token, una volta sola</summary><ol>
 <li>Su GitHub apri Settings, poi in fondo Developer settings.</li>
@@ -1788,7 +1809,7 @@ const sovraList=()=>D.eventi.filter(e=>e.stato!=='Annullato'&&(+e.prezzo||0)>0&&
 const sovraCard=()=>{const L=sovraList();if(!L.length)return '';
   const tot=r2(L.reduce((a,x)=>a+x.extra,0));
   return `<div class="card"><h3>Eventi incassati piu del dovuto</h3><p class='note'>Qui gli incassi registrati superano il prezzo dell’evento, per ${eur(tot)} in tutto. Di solito vuol dire che lo stesso pagamento e stato registrato due volte, anche in giorni diversi. Apri l’evento e togli l’incasso di troppo dal riquadro «Incassi e saldo».</p>
-  ${L.map(({e,extra})=>`<div class="accr"><span class="dt">${dmy(e.data)}</span><span>${esc(e.titolo||'')}</span><span class="im">${eur(pagato(e.id))} su ${eur(e.prezzo)}</span><span class="tag ac">+ ${eur(extra)}</span><button class="btn" data-ed="${esc(e.id)}" data-c="eventi">Apri</button></div>`).join('')}</div>`};
+  ${L.map(({e,extra})=>`<div class="accr"><span class="dt">${dmy(e.data)}</span><span>${esc(e.titolo||'')}</span><span class="im">${eur(pagato(e.id))} su ${eur(e.prezzo)}</span><span class="tag ac">+ ${eur(extra)}</span><button class="btn" data-ed="eventi:${esc(e.id)}">Apri</button></div>`).join('')}</div>`};
 const doppCard=()=>{
   if(DOPP===null)return `<div class="card"><h3>Controllo dei doppioni</h3><p class='note'>Cerca movimenti registrati due volte: stesso importo e stesso evento, anche in date diverse, oppure stesso importo, stessa data e stessa descrizione quando l’evento non c’e.</p><p><button class="btn" id="dopp_go">Cerca i doppioni</button></p></div>`;
   if(!DOPP.length)return `<div class="card"><h3>Controllo dei doppioni</h3><p class='note'>Nessun doppione trovato: ogni movimento compare una volta sola.</p><p><button class="btn" id="dopp_go">Controlla di nuovo</button></p></div>`;
@@ -1802,10 +1823,166 @@ document.addEventListener('click',async e=>{
   if(e.target.id==='dopp_del'){e.preventDefault();await togliDoppioni(false)}});
 document.head.insertAdjacentHTML('beforeend','<style>.dgrp{border:1px solid var(--ln);border-radius:14px;padding:4px 12px;margin:10px 0}.dgrp .accr:first-child{border-top:0}</style>');
 
+/* ---------- copie di sicurezza ---------- */
+const BKMAX=8;
+const bkList=()=>D.backup.slice().sort((a,b)=>String(b.quando||'').localeCompare(String(a.quando||'')));
+const bkConta=d=>COLS.reduce((a,c)=>a+((d&&d[c]||[]).length),0);
+function bkDati(){const o={versione:VER,quando:new Date().toISOString(),imp:D.imp};
+  for(const c of COLS)o[c]=D[c];return o}
+const bkNome=q=>'gestionale-'+String(q||'').slice(0,10)+'.json';
+async function bkPayload(id){
+  const b=D.backup.find(x=>x.id===id);if(!b)return null;
+  if(b.dati)return b.dati;
+  const {data,error}=await SB.from('records').select('data').eq('coll','backupdati').eq('id',id).maybeSingle();
+  if(error||!data)throw new Error('copia non trovata');
+  b.dati=data.data.dati;return b.dati}
+async function bkCrea(auto){
+  if(!DB)throw new Error('archivio online non attivo');
+  const d=bkDati(),id='bk_'+Date.now().toString(36);
+  await up([rec('backupdati',{id,dati:d})]);
+  await put('backup',{id,quando:d.quando,versione:VER,auto:!!auto,n:bkConta(d)});
+  for(const b of bkList().slice(BKMAX)){await del('backup',b.id);await del('backupdati',b.id)}
+  if(D.imp.tgTok&&D.imp.tgChat)bkTelegram(d).catch(()=>{});
+  return id}
+async function bkTelegram(d){
+  const f=new FormData();
+  f.append('chat_id',D.imp.tgChat);
+  f.append('caption','Copia di sicurezza del gestionale, '+dmy(String(d.quando).slice(0,10))+': '+bkConta(d)+' schede.');
+  f.append('document',new Blob([JSON.stringify(d)],{type:'application/json'}),bkNome(d.quando));
+  const r=await fetch('https://api.telegram.org/bot'+D.imp.tgTok+'/sendDocument',{method:'POST',body:f});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||j.ok===false)throw new Error(j.description||('errore '+r.status));
+  return true}
+async function bkRipristina(id,btn){
+  const b=D.backup.find(x=>x.id===id);if(!b)return;
+  if(btn&&!btn.dataset.ok){btn.dataset.ok='1';const o=btn.textContent;btn.textContent='Confermi? Sostituisce tutto';btn.classList.add('ko');
+    setTimeout(()=>{if(btn.isConnected&&btn.dataset.ok){delete btn.dataset.ok;btn.textContent=o;btn.classList.remove('ko')}},5000);return}
+  let d;try{d=await bkPayload(id)}catch(x){toast('Non riesco a leggere quella copia');return}
+  toast('Ripristino in corso, non chiudere');
+  await bkCrea(false);
+  for(const c of COLS){
+    const nuovi=d[c]||[],tengo=new Set(nuovi.map(x=>String(x.id)));
+    for(const v of D[c].slice())if(!tengo.has(String(v.id)))await del(c,v.id);
+    for(let i=0;i<nuovi.length;i+=40)await Promise.all(nuovi.slice(i,i+40).map(o=>put(c,o)))}
+  if(d.imp){D.imp={...D.imp,...d.imp};await saveImp()}
+  render();toast('Ripristinata la copia del '+dmy(String(b.quando).slice(0,10)))}
+async function bkScarica(id){
+  const d=id?await bkPayload(id):bkDati();
+  dlsave(bkNome(d.quando),JSON.stringify(d,null,1))}
+async function bkAuto(){
+  if(!DB||D.imp.bkAuto===false)return;
+  const u=bkList()[0];
+  if(u&&(Date.now()-Date.parse(u.quando||0))<6.5*864e5)return;
+  try{await bkCrea(true)}catch(x){console.error(x)}}
+const bkCard=()=>{const L=bkList(),u=L[0];
+  return `<div class="card"><h3>Copie di sicurezza</h3>
+  <p class='note'>Una copia completa del gestionale, una volta a settimana, senza che tu faccia niente. Ne tengo ${BKMAX}: se un giorno cancelli qualcosa per sbaglio, torni indietro da qui.</p>
+  <label class="chk"><input type="checkbox" id="bk_on" ${D.imp.bkAuto===false?'':'checked'}> Copia automatica ogni settimana</label>
+  <div class="form2" style="margin-top:12px">
+   <label>Token del bot Telegram<input id="bk_tok" type="password" value="${esc(D.imp.tgTok||'')}" placeholder="per ricevere il file in chat" autocomplete="off"></label>
+   <label>Il tuo ID Telegram<input id="bk_chat" value="${esc(D.imp.tgChat||'')}" placeholder="es. 1234567890" autocomplete="off"></label></div>
+  <p class='note'>Se li compili, ogni copia ti arriva anche come file su Telegram, cosi esiste anche fuori da qui. Restano nel tuo archivio online, non nel sito pubblico.</p>
+  <p><button class="btn p" id="bk_now">Fai una copia adesso</button> <button class="btn" id="bk_dl">Scarica tutto adesso</button>${D.imp.tgTok&&D.imp.tgChat?' <button class="btn" id="bk_tg">Prova l\u2019invio su Telegram</button>':''}</p>
+  <div id="bk_log" class="ghlog"></div>
+  ${L.length?`<div class="dgrp">${L.map(b=>`<div class="accr"><span class="dt">${dmy(String(b.quando).slice(0,10))}</span><span>${b.n} schede${b.auto?' \u00b7 automatica':''}${b.versione?' \u00b7 v'+esc(b.versione):''}</span><button type="button" class="btn" data-bk="dl" data-i="${esc(b.id)}">Scarica</button><button type="button" class="btn" data-bk="rs" data-i="${esc(b.id)}">Ripristina</button></div>`).join('')}</div>`
+   :'<p class="note">Nessuna copia ancora: falla adesso, poi va da sola.</p>'}</div>`};
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-bk]');
+  if(t){e.preventDefault();
+    if(t.dataset.bk==='dl'){try{await bkScarica(t.dataset.i)}catch(x){toast('Copia non leggibile')}}
+    else await bkRipristina(t.dataset.i,t);return}
+  if(e.target.id==='bk_now'){e.preventDefault();const b=e.target;b.disabled=true;b.textContent='Copio…';
+    try{await bkCrea(false);render();toast('Copia fatta')}
+    catch(x){b.disabled=false;b.textContent='Fai una copia adesso';toast('Copia non riuscita: '+x.message)}return}
+  if(e.target.id==='bk_dl'){e.preventDefault();await bkScarica(null);return}
+  if(e.target.id==='bk_tg'){e.preventDefault();const l=$('bk_log');if(l)l.innerHTML='<div>Invio…</div>';
+    try{await bkTelegram(bkDati());if(l)l.innerHTML='<div class="ok">Inviato: controlla la chat del bot.</div>'}
+    catch(x){if(l)l.innerHTML='<div class="ko">Non inviato ('+esc(x.message)+'). Controlla token e ID, e che tu abbia gia scritto al bot almeno una volta.</div>'}}});
+document.addEventListener('change',async e=>{
+  if(e.target.id==='bk_on'){D.imp.bkAuto=e.target.checked;await saveImp();toast(e.target.checked?'Copia automatica attiva':'Copia automatica spenta');return}
+  if(e.target.id==='bk_tok'){D.imp.tgTok=e.target.value.trim();await saveImp();render();return}
+  if(e.target.id==='bk_chat'){D.imp.tgChat=e.target.value.trim();await saveImp();render()}});
+
+/* ---------- scheda cliente e rubrica dai lavori ---------- */
+const cnorm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+const evDiCli=id=>D.eventi.filter(e=>e.cliente===id).sort((a,b)=>String(b.data||'').localeCompare(String(a.data||'')));
+const cliTot=id=>{const L=evDiCli(id).filter(e=>e.stato!=='Annullato');
+  return {n:L.length,tot:r2(L.reduce((a,e)=>a+(+e.prezzo||0),0)),inc:r2(L.reduce((a,e)=>a+pagato(e.id),0)),
+    ultimo:L.map(e=>e.data).filter(Boolean).sort().pop()||''}};
+function cliHTML(id){
+  const c=D.clienti.find(x=>x.id===id);if(!c)return '';
+  const L=evDiCli(id),t=cliTot(id),res=r2(t.tot-t.inc);
+  const orf=D.eventi.filter(e=>!e.cliente&&cnorm(e.titolo).includes(cnorm(c.nome))&&cnorm(c.nome).length>3);
+  const w=c.tel?waUrl(c.tel,''):'';
+  return `<b>Lavori di questo cliente</b>
+  <div class="accn" style="margin-top:6px"><div><span>Lavori</span><b>${t.n}</b></div><div><span>Fatturato</span><b>${eur(t.tot)}</b></div><div><span>Incassato</span><b>${eur(t.inc)}</b></div>${res>0.004?`<div><span>Da incassare</span><b class="late">${eur(res)}</b></div>`:''}${t.ultimo?`<div><span>Ultimo</span><b>${dmy(t.ultimo)}</b></div>`:''}</div>
+  ${L.length?`<div class="dgrp">${L.slice(0,14).map(e=>`<div class="accr"><span class="dt">${dmy(e.data)}</span><span>${esc(e.titolo||'')}</span><span class="im">${eur(e.prezzo)}</span><button type="button" class="btn" data-ced="${esc(e.id)}">Apri</button></div>`).join('')}</div>${L.length>14?`<p class="note">e altri ${L.length-14}.</p>`:''}`
+    :'<p class="note" style="margin:8px 0 0">Nessun lavoro collegato a questo cliente.</p>'}
+  ${orf.length?`<p class="incw">Ci sono ${orf.length} lavori il cui titolo contiene «${esc(c.nome)}» ma che non sono collegati a nessun cliente. <button type="button" class="btn" data-cli="lega" data-i="${esc(id)}">Collegali a questo cliente</button></p>`:''}
+  ${w?`<p style="margin:10px 0 0"><a class="btn" href="${esc(w)}" target="_blank" rel="noopener">Scrivi su WhatsApp</a></p>`:''}`}
+const cliRefresh=id=>{const b=$('clib');if(b)b.innerHTML=cliHTML(id)};
+document.addEventListener('click',async e=>{
+  const a=e.target.closest('[data-ced]');
+  if(a){e.preventDefault();dlg.close();setTimeout(()=>edit('eventi',a.dataset.ced),80);return}
+  const t=e.target.closest('[data-cli]');if(!t)return;
+  e.preventDefault();
+  if(t.dataset.cli==='lega'){const id=t.dataset.i,c=D.clienti.find(x=>x.id===id);if(!c)return;
+    const orf=D.eventi.filter(x=>!x.cliente&&cnorm(x.titolo).includes(cnorm(c.nome)));
+    for(const ev of orf)await put('eventi',{...ev,cliente:id});
+    cliRefresh(id);toast(orf.length+' lavori collegati a '+c.nome)}});
+
+/* rubrica dai titoli che si ripetono */
+let RUB=null;
+function rubTrova(){
+  const g={};
+  for(const e of D.eventi){const k=cnorm(e.titolo);if(k.length<3)continue;
+    if(e.cliente)continue;(g[k]=g[k]||[]).push(e)}
+  return Object.entries(g).filter(([,L])=>L.length>1)
+    .map(([k,L])=>({k,nome:(L[0].titolo||'').trim(),n:L.length,
+      tot:r2(L.reduce((a,e)=>a+(+e.prezzo||0),0)),
+      ultimo:L.map(e=>e.data).filter(Boolean).sort().pop()||'',ids:L.map(e=>e.id)}))
+    .sort((a,b)=>b.n-a.n||b.tot-a.tot)}
+async function rubCrea(){
+  const sel=[...document.querySelectorAll('[data-rub]')].filter(x=>x.checked);
+  let n=0;
+  for(const x of sel){
+    const g=(RUB||[]).find(y=>y.k===x.dataset.rub);if(!g)continue;
+    const inp=document.querySelector(`[data-rubn="${CSS.escape(g.k)}"]`),nome=((inp&&inp.value)||g.nome).trim();
+    if(!nome)continue;
+    let c=D.clienti.find(y=>cnorm(y.nome)===cnorm(nome));
+    if(!c){c={id:uid(),nome,tipo:'Privato',tel:'',email:'',piva:'',indirizzo:'',note:''};await put('clienti',c)}
+    for(const eid of g.ids){const ev=D.eventi.find(y=>y.id===eid);if(ev&&!ev.cliente)await put('eventi',{...ev,cliente:c.id})}
+    n++}
+  RUB=null;render();toast(n?n+' clienti creati e collegati':'Nessun nome selezionato')}
+const rubCard=()=>{
+  const senza=D.eventi.filter(e=>!e.cliente).length;
+  if(RUB===null)return senza?`<div class="card"><h3>Costruisci la rubrica dai lavori</h3>
+    <p class='note'>Hai ${senza} lavori senza cliente collegato. Cerco i nomi che si ripetono nei titoli e ti propongo di farne dei clienti, collegando tutti i loro lavori in un colpo solo.</p>
+    <p><button class="btn p" id="rub_go">Cerca i nomi ricorrenti</button></p></div>`:'';
+  if(!RUB.length)return `<div class="card"><h3>Costruisci la rubrica dai lavori</h3><p class='note'>Non ho trovato titoli che si ripetono. I clienti puoi aggiungerli a mano, oppure collegarli dal singolo evento.</p><p><button class="btn" id="rub_go">Cerca di nuovo</button></p></div>`;
+  return `<div class="card"><h3>Nomi che si ripetono nei lavori</h3>
+  <p class='note'>${RUB.length} nomi. Controlla e correggi come vuoi che si chiami il cliente: creo la scheda e collego i suoi lavori.</p>
+  ${RUB.slice(0,40).map(g=>`<div class="cand"><div class="candh">
+    <label class="chk"><input type="checkbox" data-rub="${esc(g.k)}" ${g.n>2?'checked':''}> ${g.n} lavori</label>
+    <input data-rubn="${esc(g.k)}" value="${esc(g.nome)}">
+    <span class="note">${eur(g.tot)}${g.ultimo?' \u00b7 ultimo '+dmy(g.ultimo):''}</span></div></div>`).join('')}
+  <p><button class="btn p" id="rub_add">Crea i clienti selezionati</button> <button class="btn" id="rub_no">Lascia perdere</button></p></div>`};
+const cliDorm=()=>{
+  const lim=add(-270),L=D.clienti.map(c=>({c,t:cliTot(c.id)})).filter(x=>x.t.n>0&&x.t.ultimo&&x.t.ultimo<lim)
+    .sort((a,b)=>b.t.tot-a.t.tot);
+  if(!L.length)return '';
+  return `<div class="card"><h3>Da risentire</h3><p class='note'>Clienti con cui hai lavorato ma non da piu di nove mesi, dal piu importante.</p>
+  <div class="dgrp">${L.slice(0,12).map(({c,t})=>`<div class="accr"><span class="dt">${dmy(t.ultimo)}</span><span>${esc(c.nome)}</span><span class="im">${t.n} lavori \u00b7 ${eur(t.tot)}</span>${c.tel?`<a class="btn" href="${esc(waUrl(c.tel,''))}" target="_blank" rel="noopener">WhatsApp</a>`:''}<button type="button" class="btn" data-ed="clienti:${esc(c.id)}">Apri</button></div>`).join('')}</div></div>`};
+document.addEventListener('click',async e=>{
+  if(e.target.id==='rub_go'){e.preventDefault();RUB=rubTrova();render();return}
+  if(e.target.id==='rub_no'){e.preventDefault();RUB=null;render();return}
+  if(e.target.id==='rub_add'){e.preventDefault();await rubCrea()}});
+
 /* ---------- accesso ---------- */
 async function boot(){
   const au=$('auth'),fm=$('authf'),er=$('autherr');
-  const go=async()=>{au.hidden=true;const ok=await load();const g=getTema();applyTema(g[0],g[1]);applySfondo();applyOcchio();if(ok){await seedAdmin();pollStati();setInterval(pollStati,45000)}
+  const go=async()=>{au.hidden=true;const ok=await load();const g=getTema();applyTema(g[0],g[1]);applySfondo();applyOcchio();if(ok){await seedAdmin();pollStati();setInterval(pollStati,45000);setTimeout(bkAuto,9000)}
     try{if(localStorage.getItem('tf_ver')!==VER){localStorage.setItem('tf_ver',VER);setTimeout(()=>toast('Aggiornato alla versione '+VER+': le novita sono nelle impostazioni'),900)}}catch(x){}};
   const {data:{session}}=await SB.auth.getSession();
   if(session){await go();return}
@@ -1817,5 +1994,13 @@ async function boot(){
 }
 
 render();boot();
+/* ---------- rete di sicurezza: questa versione e partita ---------- */
+try{localStorage.setItem('tf_boot','ok');sessionStorage.removeItem('tf_rip')}catch(x){}
+if(!window.__recuperato)setTimeout(async()=>{
+  try{const u=[...document.scripts].map(x=>x.src).find(x=>x.indexOf('app.js')>=0);if(!u)return;
+    const t=await (await fetch(u,{cache:'force-cache'})).text();
+    if(t.indexOf('const VER=')>=0&&t.length>50000){
+      localStorage.setItem('tf_lastgood',t);localStorage.setItem('tf_lastgood_v',VER)}
+  }catch(x){}},6000);
 
 }

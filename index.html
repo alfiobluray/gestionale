@@ -215,11 +215,37 @@ h3{font-weight:700;letter-spacing:-.01em}
 <div class="fabm" id="fabm" hidden><button class="btn" data-new="eventi">Nuovo evento</button><button class="btn" data-new="movimenti" data-tipo="Entrata">Incasso</button><button class="btn" data-new="movimenti" data-tipo="Uscita">Spesa</button><button class="btn" data-new="clienti">Nuovo cliente</button></div>
 <div class="toast" id="toast"></div>
 
-<style>#auth{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--bg);padding:20px}#auth[hidden]{display:none}#auth .card{width:100%;max-width:380px}#auth h2{margin:0 0 4px;font:800 24px Archivo,Inter,sans-serif}#auth label{display:block;font-size:13px;color:var(--mu);margin:14px 0 4px}#auth input{width:100%;min-height:46px;box-sizing:border-box}#auth .btn{width:100%;margin-top:18px;min-height:48px;justify-content:center}#autherr{color:var(--ne);font-size:13px;min-height:20px;margin:10px 0 0}</style>
+<style>#auth{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--bg);padding:20px}#auth[hidden]{display:none}#auth .card{width:100%;max-width:380px}#auth h2{margin:0 0 4px;font:800 24px Archivo,Inter,sans-serif}#auth label{display:block;font-size:13px;color:var(--mu);margin:14px 0 4px}#auth input{width:100%;min-height:46px;box-sizing:border-box}#auth .btn{width:100%;margin-top:18px;min-height:48px;justify-content:center}#autherr{color:var(--ne);font-size:13px;min-height:20px;margin:10px 0 0}#revban{position:fixed;left:12px;right:12px;bottom:12px;z-index:200;background:#7a2a12;color:#fff;border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.5;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#revban b{display:block;margin-bottom:2px}
+#revban button{margin:8px 8px 0 0;min-height:34px;padding:0 12px;border-radius:9px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;font:inherit;cursor:pointer}
+</style>
 <div id="auth" hidden><form class="card" id="authf" autocomplete="on"><h2>Trinacria Fotografia</h2><p class="note" style="margin:0">Accedi al tuo gestionale</p><label for="aem">Email</label><input id="aem" type="email" autocomplete="username" required><label for="apw">Password</label><input id="apw" type="password" autocomplete="current-password" required><p id="autherr" role="alert"></p><button class="btn p" type="submit">Entra</button></form></div>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="app.js"></script>
+<script>(function(){
+  var K='tf_boot',G='tf_lastgood',st=null;try{st=localStorage}catch(e){}
+  function run(src){var s=document.createElement('script');s.src=src;s.async=false;document.body.appendChild(s)}
+  function stato(){try{return st?st.getItem(K):null}catch(e){return null}}
+  function segna(v){try{st&&st.setItem(K,v)}catch(e){}}
+  var good=null;try{good=st&&st.getItem(G)}catch(e){}
+  if(stato()==='pending'&&good&&good.length>50000){
+    segna('recuperato');window.__recuperato=true;
+    var b=new Blob([good],{type:'text/javascript'});run(URL.createObjectURL(b));
+    var d=document.createElement('div');d.id='revban';
+    d.innerHTML='<b>Versione precedente ripristinata.</b> L\u2019ultimo file caricato non partiva, cosi ho rimesso quello che funzionava. Apri Impostazioni, Aggiornamento, e carica di nuovo il file giusto.<button type="button" onclick="try{localStorage.setItem(\'tf_boot\',\'ok\')}catch(e){};location.reload()">Riprova con l\u2019ultimo caricato</button><button type="button" onclick="this.parentNode.remove()">Chiudi</button>';
+    document.body.appendChild(d);return}
+  if(stato()==='recuperato'){try{st&&st.removeItem(G)}catch(e){}}
+  segna('pending');run('app.js?v='+Math.floor(Date.now()/600000));
+  setTimeout(function(){
+    if(stato()==='ok')return;
+    var g=null;try{g=st&&st.getItem(G)}catch(e){}
+    if(!g||g.length<50000)return;
+    var fatto=null;try{fatto=sessionStorage.getItem('tf_rip')}catch(e){}
+    if(fatto)return;
+    try{sessionStorage.setItem('tf_rip','1')}catch(e){}
+    location.reload();
+  },8000);
+})();</script>
 </body>
 </html>
