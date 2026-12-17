@@ -920,8 +920,10 @@ document.addEventListener('click',async e=>{
   const pre=$('qpre');await sharePrev(q,pre?pre.textContent:'')});
 
 /* ---------- versione e novita ---------- */
-const VER='3.1.0';
+const VER='3.1.1';
 const NOVITA=[
+ ['3.1.1','17 dicembre 2026',[
+  'Google Calendar: il permesso resta salvato e non si riaprono piu finestre di accesso da sole.']],
  ['3.1.0','17 dicembre 2026',[
   'Collegamento con Google Calendar nei due sensi: quello che crei qui compare la, quello che sposti o scrivi la torna qui.',
   'Si sincronizza da sola a ogni apertura; puoi scegliere il calendario o farne creare uno dedicato.']],
@@ -1987,6 +1989,9 @@ const GSC='https://www.googleapis.com/auth/calendar.events https://www.googleapi
 const GAPI='https://www.googleapis.com/calendar/v3';
 const TZ='Europe/Rome';
 let GTOK=null,GSCAD=0,GCLI=null,GLOG=[],GBUSY=false;
+try{const v=JSON.parse(localStorage.getItem('tf_gtok')||'null');if(v&&v.s>Date.now()+60000){GTOK=v.t;GSCAD=v.s}}catch(x){}
+const gSalva=()=>{try{GTOK?localStorage.setItem('tf_gtok',JSON.stringify({t:GTOK,s:GSCAD})):localStorage.removeItem('tf_gtok')}catch(x){}};
+const gScollega=()=>{GTOK=null;GSCAD=0;gSalva()};
 const gOn=()=>!!(D.imp.gcId&&D.imp.gcCal);
 const gAttivo=()=>!!GTOK&&Date.now()<GSCAD-30000;
 const glog=(t,cls)=>{GLOG.unshift({t,cls,q:new Date().toLocaleTimeString('it-IT')});GLOG=GLOG.slice(0,8);
@@ -1997,22 +2002,24 @@ function gLib(){return new Promise((ok,no)=>{
   s.onload=()=>ok();s.onerror=()=>no(new Error('non riesco a caricare Google'));document.head.appendChild(s)})}
 async function gToken(silenzioso){
   if(gAttivo())return GTOK;
+  if(silenzioso)throw new Error('da ricollegare');
   if(!D.imp.gcId)throw new Error('manca l\u2019ID client');
   await gLib();
   if(!GCLI)GCLI=google.accounts.oauth2.initTokenClient({client_id:D.imp.gcId,scope:GSC,callback:()=>{}});
   return new Promise((ok,no)=>{
     GCLI.callback=r=>{
-      if(r&&r.access_token){GTOK=r.access_token;GSCAD=Date.now()+(+r.expires_in||3600)*1000;ok(GTOK)}
+      if(r&&r.access_token){GTOK=r.access_token;GSCAD=Date.now()+(+r.expires_in||3600)*1000;gSalva();ok(GTOK)}
       else no(new Error((r&&r.error_description)||'accesso non riuscito'))};
     GCLI.error_callback=e=>no(new Error((e&&e.type==='popup_closed')?'finestra chiusa':'accesso non riuscito'));
-    try{GCLI.requestAccessToken({prompt:silenzioso?'none':''})}catch(e){no(e)}})}
+    try{GCLI.requestAccessToken({prompt:''})}catch(e){no(e)}})}
 async function gApi(url,opt){
-  const t=await gToken(true).catch(()=>GTOK);
-  if(!t)throw new Error('non collegato');
+  const t=gAttivo()?GTOK:null;
+  if(!t)throw new Error('il permesso di Google e scaduto: premi «Collega Google»');
   const r=await fetch(url.startsWith('http')?url:GAPI+url,{...opt,
     headers:{Authorization:'Bearer '+t,'Content-Type':'application/json',...((opt||{}).headers||{})}});
   if(r.status===204)return {};
   const j=await r.json().catch(()=>({}));
+  if(r.status===401){gScollega();render();throw new Error('il permesso di Google e scaduto: premi «Collega Google»')}
   if(!r.ok)throw new Error((j.error&&j.error.message)||('errore '+r.status));
   return j}
 
@@ -2044,9 +2051,10 @@ function gLeggi(g){
 
 async function gSync(manuale){
   if(GBUSY)return;if(!gOn())return;
+  if(!manuale&&!gAttivo())return;
   GBUSY=true;
   try{
-    await gToken(!manuale);
+    if(!gAttivo())await gToken(false);
     const cal=encodeURIComponent(D.imp.gcCal);
     let su=0,giu=0,nuovi=0;
     /* 1. dal gestionale a Google */
@@ -2113,6 +2121,7 @@ const gcCard=()=>{
    ${gOn()?'<button class="btn p" id="gc_now">Sincronizza adesso</button>':''}</p>
   <label class="chk"><input type="checkbox" id="gc_push" ${D.imp.gcPush===false?'':'checked'}> Manda su Google gli eventi del gestionale</label>
   <label class="chk"><input type="checkbox" id="gc_pull" ${D.imp.gcPull?'checked':''}> Porta nel gestionale gli eventi creati su Google</label>
+  <p class='note'>${gAttivo()?'Collegato: il permesso vale fino alle '+new Date(GSCAD).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})+', poi basta un tocco su «Collega Google».':'Non collegato: premi «Collega Google». Finche non lo fai non si apre nessuna finestra da sola.'}</p>
   <div id="gc_log" class="ghlog">${GLOG.map(x=>`<div class="${x.cls||''}">${x.q} \u00b7 ${esc(x.t)}</div>`).join('')}</div>
   ${q?`<p class='note'>Ultima sincronizzazione: ${dmy(String(q).slice(0,10))} alle ${new Date(q).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}.</p>`:''}
   <details class='nov'><summary>Come si ottiene l\u2019ID client, una volta sola</summary><ol>
@@ -2129,7 +2138,8 @@ document.addEventListener('click',async e=>{
   if(!['gc_conn','gc_list','gc_new','gc_now'].includes(id))return;
   e.preventDefault();
   try{
-    if(id==='gc_conn'){await gToken(false);glog('Collegato a Google','ok');render();return}
+    if(id==='gc_conn'){await gToken(false);glog('Collegato a Google','ok');render();
+      if(gOn())await gSync(true);return}
     if(id==='gc_list'){const L=await gCalendari();const s=$('gc_cal');if(!s)return;
       s.innerHTML=L.map(([v,n])=>`<option value="${esc(v)}"${v===D.imp.gcCal?' selected':''}>${esc(n)}</option>`).join('');
       s.size=Math.min(8,L.length);glog('Scegli il calendario dall\u2019elenco','');return}
